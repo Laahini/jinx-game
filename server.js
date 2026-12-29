@@ -49,7 +49,7 @@ night.nightly = true;
 
 const deviceOf = (m) => String(m.device || '').slice(0, 40);
 function sit(box, m) {
-  const p = box.room.addPlayer(m.name, { face: m.face }), device = deviceOf(m);
+  const p = box.room.addPlayer(m.name), device = deviceOf(m);
   if (p.error) return p;
   const token = crypto.randomBytes(18).toString('base64url');
   box.seats.set(token, { id: p.id, device, streams: new Set(), leftAt: Date.now() });
@@ -130,7 +130,7 @@ function body(req) {
     req.on('error', no);
   });
 }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 function act(box, seat, m) {
   const r = box.room, id = seat.id, host = r.hostId === id && !box.nightly;
@@ -207,7 +207,7 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
     const type = TYPES[path.extname(file)] || 'application/octet-stream';
     const squeeze = type.startsWith('text/') && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-    const keeps = /[\\/](img|fonts|lib)[\\/]/.test(file); // these rarely change, the game code does
+    const keeps = /[\\/](fonts)[\\/]/.test(file); // these rarely change, the game code does
     res.writeHead(200, { 'content-type': type, 'cache-control': keeps ? 'public, max-age=86400' : 'no-cache', vary: 'accept-encoding', 'x-content-type-options': 'nosniff', ...(squeeze && { 'content-encoding': 'gzip' }) });
     const src = fs.createReadStream(file);
     (squeeze ? src.pipe(zlib.createGzip()) : src).pipe(res);
