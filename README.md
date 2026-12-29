@@ -30,3 +30,10 @@ Vercel and Netlify functions will not work, since the server has to stay running
 - `public/app.js` and `public/index.html` are the screens
 - `names.js` blocks offensive names, with a list of real names it should let through
 - `server.js` runs the rooms and the nightly game
+
+## Credits
+
+- 3D pictures in `public/img` are Microsoft Fluent Emoji (MIT)
+- `public/lib` has Motion (MIT) and canvas-confetti (ISC)
+- Fonts are Titan One and Fredoka (SIL Open Font License)
+- Name filtering uses obscenity (MIT)

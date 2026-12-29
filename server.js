@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { Room, category, dailyCategory } = require('./public/engine.js');
 const { nameOk } = require('./names.js');
 
@@ -47,8 +48,8 @@ const night = open(NIGHT, { category: dailyCategory(dateKey(nightlyAt)) });
 night.nightly = true;
 
 const deviceOf = (m) => String(m.device || '').slice(0, 40);
-function sit(box, name, device) {
-  const p = box.room.addPlayer(name);
+function sit(box, m) {
+  const p = box.room.addPlayer(m.name, { face: m.face }), device = deviceOf(m);
   if (p.error) return p;
   const token = crypto.randomBytes(18).toString('base64url');
   box.seats.set(token, { id: p.id, device, streams: new Set(), leftAt: Date.now() });
@@ -129,7 +130,7 @@ function body(req) {
     req.on('error', no);
   });
 }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 
 function act(box, seat, m) {
   const r = box.room, id = seat.id, host = r.hostId === id && !box.nightly;
@@ -185,12 +186,12 @@ const server = http.createServer(async (req, res) => {
         if (!nameOk(m.name)) return reply(res, 200, { error: 'Please pick a different name.' });
         if (p === '/api/room') {
           if (rooms.size >= MAX_ROOMS) return reply(res, 503, { error: 'Every room is taken right now. Try again soon.' });
-          return reply(res, 200, sit(open(newCode(), { category: dailyCategory(dateKey(Date.now())) }), m.name, deviceOf(m)));
+          return reply(res, 200, sit(open(newCode(), { category: dailyCategory(dateKey(Date.now())) }), m));
         }
         const box = rooms.get(String(m.code || '').trim().toUpperCase());
         if (!box) return reply(res, 404, { error: 'No room has that code.' });
         if (box.banned && box.banned.has(deviceOf(m))) return reply(res, 403, { error: 'The host removed you from that room.' });
-        return reply(res, 200, sit(box, m.name, deviceOf(m)));
+        return reply(res, 200, sit(box, m));
       }
       if (p === '/api/act') {
         const box = rooms.get(String(m.code || '').toUpperCase());
@@ -204,8 +205,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, { error: 'Not allowed.' });
     const file = path.normalize(path.join(PUBLIC, p === '/' ? 'index.html' : decodeURIComponent(p)));
     if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
-    fs.createReadStream(file).pipe(res);
+    const type = TYPES[path.extname(file)] || 'application/octet-stream';
+    const squeeze = type.startsWith('text/') && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const keeps = /[\\/](img|fonts|lib)[\\/]/.test(file); // these rarely change, the game code does
+    res.writeHead(200, { 'content-type': type, 'cache-control': keeps ? 'public, max-age=86400' : 'no-cache', vary: 'accept-encoding', 'x-content-type-options': 'nosniff', ...(squeeze && { 'content-encoding': 'gzip' }) });
+    const src = fs.createReadStream(file);
+    (squeeze ? src.pipe(zlib.createGzip()) : src).pipe(res);
   } catch (e) { console.error(e); if (!res.headersSent) reply(res, 500, { error: 'Something broke. Try again.' }); }
 });
 server.keepAliveTimeout = 75000; // longer than hosts' own proxies, or they reuse a socket we just closed

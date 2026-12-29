@@ -99,11 +99,19 @@
       let base = String(name || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
       let n = base, i = 2;
       while (this.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) n = `${base.slice(0, 13)} ${i++}`;
-      const p = { id: this.nextId++, name: n, bot: !!opts.bot, connected: true, alive: false, playing: false, outRound: 0, out: null, answer: null, lockedAt: 0, rounds: 0, pick: null, wins: 0 };
+      const p = { id: this.nextId++, name: n, bot: !!opts.bot, face: this.face(opts), connected: true, alive: false, playing: false, outRound: 0, out: null, answer: null, lockedAt: 0, rounds: 0, pick: null, wins: 0 };
       this.players.push(p);
       if (!p.bot && !this.player(this.hostId)) this.hostId = p.id;
       this.bump();
       return p;
+    }
+    // Which character they look like: 24 animals for people, 10 treats for bots.
+    face(o) {
+      const n = o.bot ? 10 : 24;
+      if (Number.isInteger(o.face) && o.face >= 0 && o.face < n) return o.face;
+      const all = [...Array(n).keys()], free = all.filter((f) => !this.players.some((p) => p.bot === !!o.bot && p.face === f));
+      const from = free.length ? free : all;
+      return from[Math.floor(this.random() * from.length)];
     }
     addBots(n) {
       for (let k = 0; k < n && this.players.length < RULES.maxPlayers; k++) {
@@ -302,7 +310,7 @@
         code: this.code, phase: this.phase, round: this.round, hostId: this.hostId, you: id,
         category: { id: this.cat.id, name: this.cat.name },
         endsIn: Math.max(0, this.endsAt - this.now()), duration: this.duration,
-        players: this.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, alive: p.alive, playing: p.playing, on: p.connected, outRound: p.outRound, wins: p.wins })),
+        players: this.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, face: p.face, alive: p.alive, playing: p.playing, on: p.connected, outRound: p.outRound, wins: p.wins })),
         locked: this.lockedIds(), burned: this.burned, shortlist: this.shortlist,
         duel: this.phase === 'duel' ? this.duel : null, last: live ? null : this.last,
         winners: this.phase === 'over' || this.phase === 'reveal' ? this.winners : [],
