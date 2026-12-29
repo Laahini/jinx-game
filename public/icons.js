@@ -69,9 +69,22 @@ self.JinxIcons = {
   "kitchen": "...KKKKKK...../.KKwwwwwwKK.../.KwwwwwwwwK.../KwwwyyywwwwK../KwwyyyyywwwK../KwwyyyyywwwK../KwwwyyywwwwK../KwwwwwwwwwK.../.KwwwwwwwKK.../.KKwwwwKKnn.../...KKKK..nnn../..........nnn./...........nnn/............nn",
   "body": "......NN....../...NN.NN.NN.../...NN.NN.NN.../NN.NN.NN.NN.../NN.NN.NN.NN.../NNNNNNNNNNN.NN/NNNNNNNNNNNNNN/NNNNNNNNNNNNN./.NNNNNNNNNNN../.NNNNNNNNNN.../..NNNNNNNN..../...NNNNNNN..../...NNNNNNN..../..............",
   "instruments": "...........kk./..........kkkk/..........kkk./.........nn.../........nn..../...ooo.nn...../..oooonnoo..../..ooonnooo..../.oookkkoo...../oooookkoo...../ooookooo....../ooooooo......./.ooooo......../..............",
+  "clothes": "............../...bbb..bbb.../..bbbbwwbbbb../.bbbbbbbbbbbb./.bbbbbbbbbbbb./.bbbbbbbbbbbb./.bb.bbbbbb.bb./....bbbbbb..../....bbbbbb..../....bbbbbb..../....bbbbbB..../....bbbbBB..../....bbbBBB..../..............",
+  "desserts": ".......r....../......rrr...../.....pppp...../...ppwppppp.../..ppwppppppp../..pppppppppp../..pppppppppp../...NNNNNNNN.../...NnNNnNNn.../....NNnNNn..../....NnNNnN..../.....NNnN...../......nN....../......NN......",
+  "cities": ".....KK......./.....KK...bbb./...KKKKKK.bbb./...KyKyKK.byb./...KKKKKK.bbb./...KyKyKK.byb./PPPKKKKKKbbbbb/PyPKyKyKKbybyb/PPPKKKKKKbbbbb/PyPKyKyKKbybyb/PPPKKKKKKbbbbb/PyPKKkkKKbbbbb/PPPKKkkKKbbbbb/..............",
+  "languages": "..wwwwwwwwww../.wwwwwwwwwwww./wwwwwwrrwwwwww/wwwwwrrrrwwwww/wwwwwrwwrwwwww/wwwwrrwwrrwwww/wwwwrrrrrrwwww/wwwrrwwwwrrwww/wwwrrwwwwrrwww/.wwwwwwwwwwww./..wwwwwwwwww../...www......../...ww........./...w..........",
+  "vehicles": "............../.yyyyyyyyyyyy./yyyyyyyyyyyyyy/yccyccyccycccy/yccyccyccycccy/yccyccyccycccy/yyyyyyyyyyyyyy/kkkkkkkkkkkkkk/yyyyyyyyyyyywy/yyyyyyyyyyyyyy/YykkkyyyykkkyY/..kwk....kwk../..kkk....kkk../..............",
+  "birds": ".....bbbb...../....bbbbbb..../...bbwwbbbb.../...bbwkbbbbb../.oobbbbbbbbb../ooobbbbbbbbbb./...bbbbbBBbbbb/...wwbbBBBBbbb/...wwwbBBBBBbb/...wwwwbBBBbb./....wwwwbbbb../.....wwwbb..../......o.o...../.....oo.oo....",
+  "sea": "...PPPPPPP..../..PPPPPPPPP.../.PPPPPPPPPPP../.PPwwPPPwwPP../.PPwkPPPkwPP../.PPPPPPPPPPP../.PPPPkkkPPPP../..PPPPPPPPP.../.PPPPPPPPPPP../PP.PP.P.PP.PP./P..PP.P.PP..P./P.PP..P..PP.P./..P..PP...P.../..............",
+  "cars": "............../............../....rrrrrr..../...rccrccrr.../..rccrrcccrr../rrrrrrrrrrrrrr/rrrrrrrrrrrrry/yrrrrrrrrrrrrr/RRkkkRRRRkkkRR/..kwk....kwk../..kkk....kkk../............../............../..............",
+  "fastfood": "............../...NNNNNNNN.../.NNNwNNNwNNNN./.NwNNNwNNNwNN./NNNNNNNNNNNNNN/gggggggggggggg/.ggGgggGgggGg./yyyyyyyyyyyyyy/nnnnnnnnnnnnnn/nnnnnnnnnnnnnn/rrrrrrrrrrrrrr/NNNNNNNNNNNNNN/.NNNNNNNNNNNN./..............",
+  "classroom": "..........pp../.........pppp./........WWppp./.......yyWWp../......yyyyW.../.....yyyYY..../....yyyYY...../...yyyYY....../..yyyYY......./.NyyYY......../.NNYY........./kNNN........../kk............/..............",
+  "toys": "............../..KK......KK../.PPPPPPPPPPPP./PPPPPPPPPPPPPP/PPwPPPPPPPyPPP/PwwwPPPPPrPgPP/PPwPPPPPPPbPPP/PPPPPPPPPPPPPP/PPPPPPPPPPPPPP/PPPPP....PPPPP/PPPP......PPPP/.PP........PP./............../..............",
+  "random": "............../....rrrrrr..../...rrrrrrrr.../..rrwwwwwwrr../..rwwrrrrwwr../..rrrrrrrwwr../..rrrrrrwwrr../..rrrrrwwrrr../..rrrrrwwrrr../..rrrrrrrrrr../..rrrrrwwrrr../...rrrrwwrr.../....rrrrrr..../..............",
   "flower": "......pp....../.....pppp...../....pppppp..../..pppppppppp../.pppppyyppppp./pppppyyyyppppp/ppppyyyyyypppp/.pppyyyyyyppp./..pppyyyyppp../..ppppyypppp../.pppppppppppp./.pppppppppppp./..pppp..pppp../...pp....pp...",
   "sports": "............../.....okoo...../...kookooko.../..ookokookoo../..ookokokooo../.oookokokoooo./.kkkkkkkkkkkk./.oookokokoooo./.oookokokoooo./..ookokookoo../..okookookoo../...kookooko.../.....okoo...../..............",
   "colors": "............../............../.....rrrr...../...rroooorr.../..rooyyyyoor../.rooyggggyoor./.royggbbggyor./royggbPPbggyor/rwwwbP..Pbwwwr/wwwwwP..Pwwwww/wwwww....wwwww/.www......www./............../..............",
-  "paw": "....n....n..../...nnn..nnn.../...nnn..nnn.../...nnn..nnn.../.n..n....n..n./nnn........nnn/nnn..nnnn..nnn/nnn.nnnnnn.nnn/.n.nnnnnnnn.n./...nnnnnnnn.../...nnnnnnnn.../...nnnnnnnn.../...nnnnnnnn.../.....nnnn....."
+  "paw": "....n....n..../...nnn..nnn.../...nnn..nnn.../...nnn..nnn.../.n..n....n..n./nnn........nnn/nnn..nnnn..nnn/nnn.nnnnnn.nnn/.n.nnnnnnnn.n./...nnnnnnnn.../...nnnnnnnn.../...nnnnnnnn.../...nnnnnnnn.../.....nnnn.....",
+  "flowers": "......pp....../.....pppp...../....pppppp..../..pppppppppp../.pppppyyppppp./pppppyyyyppppp/ppppyyyyyypppp/.pppyyyyyyppp./..pppyyyyppp../..ppppyypppp../.pppppppppppp./.pppppppppppp./..pppp..pppp../...pp....pp..."
  }
 };

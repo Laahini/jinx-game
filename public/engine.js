@@ -120,6 +120,7 @@
       this.players = [];
       this.nextId = 1;
       this.hostId = null;
+      this.surprise = !opts.category; // no pick means a random one each game
       this.categoryId = opts.category || 'fruits';
       this.phase = 'lobby';
       this.version = 1;      // bumps on anything everyone should see
@@ -170,7 +171,7 @@
       const p = this.player(id);
       if (!p) return;
       if (this.phase === 'lobby' || !p.playing) this.players = this.players.filter((x) => x.id !== id);
-      else p.connected = false; // keep the seat, the timer will knock them out
+      else { p.connected = false; if (this.phase === 'over') p.gone = true; } // mid game the timer knocks them out, after it their can goes
       if (this.hostId === id) this.passHost();
       this.bump();
     }
@@ -178,7 +179,7 @@
     kick(id) {
       const p = this.player(id);
       if (this.phase !== 'lobby' && this.phase !== 'over') return { error: 'Wait until this game ends.' };
-      if (!p || id === this.hostId) return { error: 'That player already left.' };
+      if (!p || p.gone || id === this.hostId) return { error: 'That player already left.' };
       this.removePlayer(id);
       return { ok: true };
     }
@@ -194,12 +195,18 @@
       if (on && !this.player(this.hostId)) this.hostId = id;
       this.bump();
     }
-    setCategory(id) { if (this.phase === 'lobby' && category(id)) { this.categoryId = id; this.bump(); } }
+    setCategory(id) {
+      if (this.phase !== 'lobby' || (id !== 'random' && !category(id))) return;
+      this.surprise = id === 'random'; if (!this.surprise) this.categoryId = id;
+      this.bump();
+    }
 
     start() {
       if (this.phase !== 'lobby') return { error: 'The game has already started.' };
       this.players = this.players.filter((p) => p.connected);
       if (this.players.length < RULES.minPlayers) { this.bump(); return { error: `You need ${RULES.minPlayers} players. Add a bot or two.` }; }
+      if (this.surprise) { const rest = cats.filter((c) => c.id !== this.played); this.categoryId = rest[Math.floor(this.random() * rest.length)].id; }
+      this.played = this.categoryId; // so the next surprise is a different one
       this.reset();
       for (const p of this.players) Object.assign(p, { alive: true, playing: true, outRound: 0, out: null, rounds: 0 });
       this.nextRound();
@@ -360,9 +367,9 @@
       const live = this.phase === 'answer' || this.phase === 'duel';
       return {
         code: this.code, phase: this.phase, round: this.round, hostId: this.hostId, you: id,
-        category: { id: this.cat.id, name: this.cat.name },
+        category: this.phase === 'lobby' && this.surprise ? { id: 'random', name: 'Random' } : { id: this.cat.id, name: this.cat.name },
         endsIn: Math.max(0, this.endsAt - this.now()), duration: this.duration,
-        players: this.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, alive: p.alive, playing: p.playing, on: p.connected, outRound: p.outRound, wins: p.wins, look: p.look })),
+        players: this.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, alive: p.alive, playing: p.playing, on: p.connected, outRound: p.outRound, wins: p.wins, look: p.look, gone: p.gone || undefined })),
         locked: this.lockedIds(), burned: this.burned, shortlist: this.shortlist,
         duel: this.phase === 'duel' ? this.duel : null, last: live ? null : this.last,
         winners: this.phase === 'over' || this.phase === 'reveal' ? this.winners : [],

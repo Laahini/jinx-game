@@ -23,7 +23,7 @@ for (const [c, t, want] of [['fruits', 'strawbery', 'fixed strawberry'], ['fruit
 for (const c of categories) { const k = category(c.id); assert.strictEqual(new Set(k.list).size, k.list.length, c.id + ' has a repeat');
   for (const w of [...k.list, ...k.extra]) assert.strictEqual(check(k, w), w, `${c.id}: ${w} -> ${check(k, w)}`); }
 
-const game = (n) => { let t = 0; const r = new Room({ now: () => t }); const p = []; for (let i = 0; i < n; i++) p.push(r.addPlayer('P' + i)); r.start(); return { r, p, go: (ms) => { t += ms; r.tick(); } }; };
+const game = (n) => { let t = 0; const r = new Room({ now: () => t, category: 'fruits' }); const p = []; for (let i = 0; i < n; i++) p.push(r.addPlayer('P' + i)); r.start(); return { r, p, go: (ms) => { t += ms; r.tick(); } }; };
 { // Match knocks both out, unique survives and wins
   const { r, p, go } = game(3);
   r.submit(p[0].id, 'apple'); r.submit(p[1].id, 'Apples');
@@ -67,3 +67,14 @@ console.log('all rules pass'); console.log(stats);
 // WordNet nicknames never fold two different answers together
 for (const [c, a, b] of [['animals', 'axolotl', 'hellbender'], ['animals', 'peacock', 'peacock butterfly'], ['animals', 'dolphin', 'mahi mahi'], ['animals', 'beagle', 'dog'], ['animals', 'ferret', 'black footed ferret'], ['drinks', 'merlot', 'red wine'], ['kitchen', 'trash can', 'garbage'], ['fruits', 'winesap', 'apple']])
   { const k = category(c), x = check(k, a), y = check(k, b); assert(x && y && x !== y, `${a} / ${b} -> ${x} / ${y}`); }
+
+// Rooms start on Random, and it never repeats the category just played
+{ const r = new Room({ code: 'RAND' }); ['Ana', 'Ben', 'Cy'].forEach((n) => r.addPlayer(n)); const seen = new Set(); let last = '';
+  assert.strictEqual(r.view(1).category.id, 'random');
+  for (let i = 0; i < 60; i++) { r.start(); assert.notStrictEqual(r.categoryId, last); assert.strictEqual(r.view(1).category.id, r.categoryId); last = r.categoryId; seen.add(last); r.phase = 'over'; r.toLobby(); }
+  assert(seen.size > 15); r.setCategory('birds'); r.start(); assert.strictEqual(r.categoryId, 'birds'); console.log('random category pass'); }
+// Removing someone after a game takes their can away at once, and they can't be removed twice
+{ const r = new Room({ code: 'GONE' }), ids = ['Ana', 'Ben', 'Cy'].map((n) => r.addPlayer(n).id); r.start(); r.phase = 'over'; r.winners = [ids[1]];
+  assert(r.kick(ids[1]).ok); const p = r.view(ids[0]).players.find((x) => x.id === ids[1]); assert(p && p.gone); assert(r.kick(ids[1]).error);
+  r.toLobby(); assert.strictEqual(r.players.length, 2); console.log('removed can pass'); }
+

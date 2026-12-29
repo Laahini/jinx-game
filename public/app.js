@@ -12,7 +12,7 @@
   const Art = self.JinxArt;
   const tin = (src) => `<img src="${src}" alt="">`;
   const flavor = Object.fromEntries(J.categories.map((c, i) => [c.id, i + (i >> 2)])); // so neighbors on a shelf differ
-  const catCan = (id) => tin(Art.can(flavor[id], id));
+  const catCan = (id) => tin(Art.can(flavor[id] || 0, id));
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   let online = null;   // facts from the server, or false when there is none
@@ -64,9 +64,19 @@
   }
   liquid.insertAdjacentHTML('afterend', Array.from({ length: 16 }, (_, i) => `<s class="bub" style="left:${(i * 37 + 5) % 97}%;width:${8 + i % 3 * 4}px;height:${8 + i % 3 * 4}px;animation-duration:${8 + i * 3 % 9}s;animation-delay:-${i * 1.9}s"></s>`).join(''));
 
+  const Sound = self.JinxSound, Fizz = self.JinxFizz;
+  if (store.get('sound') === 'off') Sound.set(false);
+  const mute = $('mute'), showMute = () => { mute.setAttribute('aria-pressed', Sound.on); mute.setAttribute('aria-label', Sound.on ? 'Turn sound off' : 'Turn sound on'); mute.classList.toggle('off', !Sound.on); };
+  showMute(); mute.addEventListener('click', () => { Sound.set(!Sound.on); store.set('sound', Sound.on ? 'on' : 'off'); showMute(); });
+  for (const e of ['pointerup', 'keydown']) document.addEventListener(e, () => Sound.wake(), { passive: true });
+  // On the home screen a tablet drops in now and then, and tapping the background drops one too.
+  setInterval(() => { if (!view && !document.activeElement.matches('input')) Fizz.drop(1, { x: innerWidth * (Math.random() < 0.5 ? 0.04 + Math.random() * 0.1 : 0.86 + Math.random() * 0.1) }); }, 9000);
+  setTimeout(() => { if (!view) Fizz.drop(2); }, 900);
+  document.addEventListener('pointerdown', (e) => { if (e.target === document.body || e.target === document.documentElement || e.target === app) Fizz.drop(1, { x: e.clientX }); });
+
   // ---- Connections ----
   function practice(name) {
-    const room = new J.Room({ category: online && online.today || J.dailyCategory(new Date().toDateString()) });
+    const room = new J.Room();
     const me = room.addPlayer(name, { look }).id;
     room.addBots(7); room.start();
     let v = 0, l = 0;
@@ -129,7 +139,7 @@
   function home(why = '', code = '') {
     const name = store.get('name') || '';
     level(16, 16, 1);
-    app.className = 'home';
+    app.className = 'home'; mute.classList.add('home');
     const shelf = (from) => `<div class="shelf">${J.categories.slice(from, from + 4).map((c, i) => from + i === 1 || from + i === 10 ? `<img class="same" src="${Art.can(0, 'fruits')}" alt="">` : catCan(c.id === 'fruits' ? 'colors' : c.id)).join('')}</div>`;
     app.innerHTML = `<div class="machine">
       <header class="inset sign"><h1>Jinx</h1><p>Say the same thing as anyone else and you’re both out.</p></header>
@@ -192,14 +202,15 @@
   function lobby() {
     const need = J.RULES.minPlayers - view.players.length;
     const top = view.nightly ? `<div class="head">${catCan(view.category.id)}<div><p>${esc(view.category.name)}</p><h2>Starts in <span id="count"></span></h2></div></div><p class="mute">Keep this page open and it starts by itself.</p>`
-      : link.local ? `<div class="head">${catCan(view.category.id)}<div><p>Next up</p><h2>${esc(view.category.name)}</h2></div></div>`
+      : link.local ? '<h2>Practice</h2><p class="mute">Just you and the bots.</p>'
         : `<p>Friends join with this code</p><p class="code">${esc(view.code)}</p><button class="alt" data-do="invite" style="justify-self:start">Copy invite link</button>`;
     return `<section class="card">${top}</section>
     <section class="card"><h3>${plural(view.players.length, 'player')}</h3>${caps(view.players)}${kickBar()}
       <div id="maker">${maker(nameOf2(view.you))}</div>
       ${isHost() && !view.nightly ? `<div class="row"><button class="alt" data-do="bots">Add 3 bots</button>${view.players.some((p) => p.bot) ? '<button class="link" data-do="nobots">Remove bots</button>' : ''}</div>` : ''}</section>
-    ${view.nightly ? '' : isHost() ? `<section class="card"><h3>Category</h3><div class="tiles">${J.categories.map((c) => `<button data-cat="${c.id}" aria-pressed="${c.id === view.category.id}">${catCan(c.id)}${c.name}</button>`).join('')}</div>
-      <button data-do="start" ${need > 0 ? 'disabled' : ''}>${need > 0 ? `Need ${need} more to start` : 'Start game'}</button><p class="err" role="alert" id="err">${esc(message)}</p></section>`
+    ${view.nightly ? '' : isHost() ? `<section class="card"><div class="head">${catCan(view.category.id)}<div><p>Category</p><h2>${esc(view.category.name)}</h2></div></div>${view.category.id === 'random' ? '<p class="mute">A surprise every game. Or pick one below.</p>' : ''}
+      <button data-do="start" ${need > 0 ? 'disabled' : ''}>${need > 0 ? `Need ${need} more to start` : 'Start game'}</button><p class="err" role="alert" id="err">${esc(message)}</p>
+      <div class="tiles">${[{ id: 'random', name: 'Random' }, ...J.categories].map((c) => `<button data-cat="${c.id}" aria-pressed="${c.id === view.category.id}">${catCan(c.id)}${c.name}</button>`).join('')}</div></section>`
       : `<section class="card"><div class="head">${catCan(view.category.id)}<div><p>Category</p><h2>${esc(view.category.name)}</h2></div></div><p class="mute">Waiting for ${esc(nameOf(view.hostId))} to start.</p></section>`}`;
   }
   const timed = (small, big) => `<div class="head">${catCan(view.category.id)}<div><p>${small}</p><h2>${big}</h2></div><span class="num" id="clock"></span></div>`;
@@ -234,7 +245,7 @@
   }
   function reveal() {
     const l = view.last, [head, line] = verdict();
-    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.slice(0, 4).map((id) => ((p) => tin(p.alive ? Art.mine(p.look) : Art.crushed(p.look)))(view.players.find((p) => p.id === id))).join('')}</span>`;
+    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.length === 1 && view.players.find((p) => p.id === ids[0]).alive ? ((p) => can(p.look, p.name))(view.players.find((p) => p.id === ids[0])) : ids.slice(0, 4).map((id) => ((p) => tin(p.alive ? Art.mine(p.look) : Art.crushed(p.look)))(view.players.find((p) => p.id === id))).join('')}</span>`;
     const item = (ids, title, text, boom) => `<li ${boom ? 'class="boom"' : ''}>${who(ids)}<span class="txt"><strong class="cap1">${title}</strong><span class="mute">${text}</span></span></li>`;
     let rows;
     if (l.kind === 'duel') rows = l.picks.map((p) => item([p.id], esc(nameOf(p.id)), `Hid behind ${esc(p.hide)} and ${p.guess ? `guessed ${esc(p.guess)}` : 'didn’t guess'}`)).join('');
@@ -264,7 +275,7 @@
       ${view.deadliest ? `<p><b class="cap1">${esc(view.deadliest[0])}</b> was the deadliest word. It crushed ${view.deadliest[1]}.</p>` : ''}
       <div class="row">${isHost() ? '<button class="grow" data-do="again">Play again</button>' : ''}${me.playing ? '<button class="alt grow" data-do="share">Copy my result</button>' : ''}</div>
       ${isHost() || view.nightly ? '' : `<p class="mute">Waiting for ${esc(nameOf(view.hostId))} to set up the next one.</p>`}<p class="err" role="status" id="err"></p></section>
-      <section class="card">${caps(r.all)}${kickBar()}</section>${burnt()}`;
+      <section class="card">${caps(r.all.filter((p) => !p.gone))}${kickBar()}</section>${burnt()}`;
   }
 
   function show(v) {
@@ -278,12 +289,14 @@
     const s = [v.phase, v.round, v.me && v.me.answer, v.me && !!v.me.pick].join();
     if (s === shape && (v.phase === 'answer' || v.phase === 'duel')) { locked(v.locked); return; }
     shape = s;
-    app.className = '';
+    app.className = ''; mute.classList.remove('home');
     app.innerHTML = bar() + ({ lobby, answer, duel, reveal, over })[v.phase]();
     if (newPhase) {
       if (v.phase === 'answer' || v.phase === 'duel') level(4 + 92 * v.endsIn / v.duration, 4, Math.max(1, v.endsIn), 'linear');
       else level(v.phase === 'lobby' ? 16 : 4, v.phase === 'over' ? 60 : 16, 900);
-      const card = app.querySelector('.card');
+      const card = app.querySelector('.card'), hurt = v.last && v.last.groups ? v.last.groups.reduce((n, g) => n + (g.ids.length > 1 ? g.ids.length : 0), 0) : 0;
+      if (v.phase === 'reveal' && before) { Sound.fx(hurt ? 'crush' : 'pop'); if (hurt) { if (innerWidth < 760) Fizz.front(); Fizz.drop(Math.min(6, hurt), { sides: innerWidth >= 900, high: innerWidth < 760 ? 0.4 : 1 }); } }
+      if (v.phase === 'over' && before) { Fizz.front(); Fizz.drop(innerWidth < 600 ? 3 : 6, { big: true }); Sound.fx('win'); }
       if (v.phase === 'reveal' && v.me && v.me.out && v.me.outRound === v.round) move(card, [0, -10, 10, -6, 6, 0].map((x) => ({ transform: `translateX(${x}px)` })), 420, { easing: 'steps(6)' });
       if (v.phase === 'reveal') for (const x of app.querySelectorAll('.boom .lap img')) move(x, [{ transform: 'translateY(-40px)' }, { transform: 'none' }], 260, { easing: 'steps(5)' });
     }
@@ -313,7 +326,7 @@
       $('err').innerHTML = `<span class="fix">${esc(r.error)} ${r.maybe.map((w) => `<button type="button" data-word="${esc(w)}">${esc(w)}</button>`).join('')}</span>`;
       const a = $('ans'); if (a) a.focus();
     } else if (r.error) { message = r.error; if ($('err')) $('err').textContent = r.error; const a = $('ans'); if (a) { a.select(); a.focus(); } }
-    else if (m.type === 'answer' && view && view.phase === 'answer') { view.me.answer = r.word; view.me.typed = r.typed; show({ ...view, locked: view.locked.concat(view.you), endsIn: deadline - performance.now(), startsIn: startsAt - performance.now() }); }
+    else if (m.type === 'answer' && view && view.phase === 'answer') { Sound.fx('pop'); view.me.answer = r.word; view.me.typed = r.typed; show({ ...view, locked: view.locked.concat(view.you), endsIn: deadline - performance.now(), startsIn: startsAt - performance.now() }); }
     else if (m.type === 'duel' && view && view.phase === 'duel') { view.me.pick = { hide: m.hide, guess: m.guess }; show({ ...view, endsIn: deadline - performance.now() }); }
   }
   async function copy(text, done) {

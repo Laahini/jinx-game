@@ -34,7 +34,8 @@ Vercel and Netlify functions will not work, since the server has to stay running
 
 ## Credits
 
-- Fonts are Jersey 15 and IBM Plex Mono (SIL Open Font License)
+- Fonts are Passion One, Figtree and Jersey 15 (SIL Open Font License)
+- The music and sound effects are original and made in `public/sound.js`
 - Name filtering uses obscenity (MIT)
 - Word lists include WordNet 3.1 (Princeton University, see public/wordnet-license.txt) and dariusk/corpora (CC0)
 

@@ -321,6 +321,155 @@ oooookkoo.....
 ooookooo......
 ooooooo.......
 .ooooo........"""
+T['clothes'] = """..bbb..bbb..
+.bbbbwwbbbb.
+bbbbbbbbbbbb
+bbbbbbbbbbbb
+bbbbbbbbbbbb
+bb.bbbbbb.bb
+...bbbbbb...
+...bbbbbb...
+...bbbbbb...
+...bbbbbB...
+...bbbbBB...
+...bbbBBB..."""
+T['desserts'] = """......r.....
+.....rrr....
+....pppp....
+..ppwppppp..
+.ppwppppppp.
+.pppppppppp.
+.pppppppppp.
+..NNNNNNNN..
+..NnNNnNNn..
+...NNnNNn...
+...NnNNnN...
+....NNnN....
+.....nN.....
+.....NN....."""
+T['cities'] = """.....KK.......
+.....KK...bbb.
+...KKKKKK.bbb.
+...KyKyKK.byb.
+...KKKKKK.bbb.
+...KyKyKK.byb.
+PPPKKKKKKbbbbb
+PyPKyKyKKbybyb
+PPPKKKKKKbbbbb
+PyPKyKyKKbybyb
+PPPKKKKKKbbbbb
+PyPKKkkKKbbbbb
+PPPKKkkKKbbbbb"""
+T['languages'] = """..wwwwwwwwww..
+.wwwwwwwwwwww.
+wwwwwwrrwwwwww
+wwwwwrrrrwwwww
+wwwwwrwwrwwwww
+wwwwrrwwrrwwww
+wwwwrrrrrrwwww
+wwwrrwwwwrrwww
+wwwrrwwwwrrwww
+.wwwwwwwwwwww.
+..wwwwwwwwww..
+...www........
+...ww.........
+...w.........."""
+T['vehicles'] = """.yyyyyyyyyyyy.
+yyyyyyyyyyyyyy
+yccyccyccycccy
+yccyccyccycccy
+yccyccyccycccy
+yyyyyyyyyyyyyy
+kkkkkkkkkkkkkk
+yyyyyyyyyyyywy
+yyyyyyyyyyyyyy
+YykkkyyyykkkyY
+..kwk....kwk..
+..kkk....kkk.."""
+T['birds'] = """.....bbbb.....
+....bbbbbb....
+...bbwwbbbb...
+...bbwkbbbbb..
+.oobbbbbbbbb..
+ooobbbbbbbbbb.
+...bbbbbBBbbbb
+...wwbbBBBBbbb
+...wwwbBBBBBbb
+...wwwwbBBBbb.
+....wwwwbbbb..
+.....wwwbb....
+......o.o.....
+.....oo.oo...."""
+T['sea'] = """...PPPPPPP....
+..PPPPPPPPP...
+.PPPPPPPPPPP..
+.PPwwPPPwwPP..
+.PPwkPPPkwPP..
+.PPPPPPPPPPP..
+.PPPPkkkPPPP..
+..PPPPPPPPP...
+.PPPPPPPPPPP..
+PP.PP.P.PP.PP.
+P..PP.P.PP..P.
+P.PP..P..PP.P.
+..P..PP...P..."""
+T['cars'] = """....rrrrrr....
+...rccrccrr...
+..rccrrcccrr..
+rrrrrrrrrrrrrr
+rrrrrrrrrrrrry
+yrrrrrrrrrrrrr
+RRkkkRRRRkkkRR
+..kwk....kwk..
+..kkk....kkk.."""
+T['fastfood'] = """...NNNNNNNN...
+.NNNwNNNwNNNN.
+.NwNNNwNNNwNN.
+NNNNNNNNNNNNNN
+gggggggggggggg
+.ggGgggGgggGg.
+yyyyyyyyyyyyyy
+nnnnnnnnnnnnnn
+nnnnnnnnnnnnnn
+rrrrrrrrrrrrrr
+NNNNNNNNNNNNNN
+.NNNNNNNNNNNN."""
+T['classroom'] = """..........pp..
+.........pppp.
+........WWppp.
+.......yyWWp..
+......yyyyW...
+.....yyyYY....
+....yyyYY.....
+...yyyYY......
+..yyyYY.......
+.NyyYY........
+.NNYY.........
+kNNN..........
+kk............"""
+T['toys'] = """..KK......KK..
+.PPPPPPPPPPPP.
+PPPPPPPPPPPPPP
+PPwPPPPPPPyPPP
+PwwwPPPPPrPgPP
+PPwPPPPPPPbPPP
+PPPPPPPPPPPPPP
+PPPPPPPPPPPPPP
+PPPPP....PPPPP
+PPPP......PPPP
+.PP........PP."""
+T['random'] = """...rrrrrr...
+..rrrrrrrr..
+.rrwwwwwwrr.
+.rwwrrrrwwr.
+.rrrrrrrwwr.
+.rrrrrrwwrr.
+.rrrrrwwrrr.
+.rrrrrwwrrr.
+.rrrrrrrrrr.
+.rrrrrwwrrr.
+..rrrrwwrr..
+...rrrrrr..."""
 def art(draw):
     im = Image.new('RGB', (14, 14), '#000'); d = ImageDraw.Draw(im); draw(d); back = {v: k for k, v in PAL.items()}
     return '\n'.join(''.join(back.get('#%02x%02x%02x' % im.getpixel((x, y)), '.') for x in range(14)) for y in range(14))
@@ -342,6 +491,7 @@ def paw(d):
     for x, y in ((0, 4), (11, 4)): d.ellipse((x, y, x + 2, y + 4), fill=PAL['n'])
     d.ellipse((3, 6, 10, 13), fill=PAL['n']); d.point((3, 12), fill=PAL['n']); d.point((10, 12), fill=PAL['n'])
 T['flower'], T['sports'], T['colors'], T['paw'] = art(flower), art(ball), art(rainbow), art(paw)
+T['flowers'] = T['flower']
 def fit(t):
     r = t.split('\n'); w = max(map(len, r)); assert w <= 14 and len(r) <= 14, (w, len(r))
     r = [x.ljust(w, '.') for x in r]; l = (14 - w) // 2; top = (14 - len(r)) // 2

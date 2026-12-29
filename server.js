@@ -191,7 +191,7 @@ const server = http.createServer(async (req, res) => {
         if (!nameOk(m.name)) return reply(res, 200, { error: 'Please pick a different name.' });
         if (p === '/api/room') {
           if (rooms.size >= MAX_ROOMS) return reply(res, 503, { error: 'Every room is taken right now. Try again soon.' });
-          return reply(res, 200, sit(open(newCode(), { category: dailyCategory(dateKey(Date.now())) }), m));
+          return reply(res, 200, sit(open(newCode()), m));
         }
         const box = rooms.get(String(m.code || '').trim().toUpperCase());
         if (!box) return reply(res, 404, { error: 'No room has that code.' });

@@ -48,9 +48,10 @@ const CORPORA = {
   fruits: J('foods/fruits.json').fruits, vegetables: J('foods/vegetables.json').vegetables.concat(J('foods/hot_peppers.json').hot_peppers ? [] : []),
   animals: [...J('animals/common.json').animals, ...BREEDS], sports: J('sports/sports.json').sports, jobs: J('humans/occupations.json').occupations,
   drinks: J('foods/iba_cocktails.json').cocktails, body: J('humans/bodyParts.json').bodyParts, instruments: J('music/instruments.json').instruments,
+  clothes: J('objects/clothing.json').clothes, cities: J('geography/us_cities.json').cities.map((x) => x.city), cars: J('corporations/cars.json').cars, flowers: J('plants/flowers.json').flowers,
   colors: [...J('colors/crayola.json').colors, ...J('colors/web_colors.json').colors, ...J('colors/xkcd.json').colors].map((c) => c.color.replace(/([a-z])([A-Z])/g, '$1 $2')).filter((c) => !MOD.test(c) && c.split(' ').length < 3),
 };
-const DROP = new Set(L(`kaffir cat, old squaw, oldsquaw, jew harp, jews harp, slave maker, slave making ant, slave ant, peckerwood, sawbones, head shrinker, 43 man squamish, war, sports, sport, all other, racing driver, other, dinosaur egg, cats cradle, orange juicer, hash brown squash, vipers, corn, chickadees, tofu, bucket, bow, whip, snake charmer, brass, percussion, cell, people, halo, cuties, wasted, bubble bath, breast milk, tablet, pruno, software, bookmaker, kindred activities, mixed or hybrid, obstacle variations, reduced variants, hybrid codes, team play, throwing, striking, jumping, object spinning, stacking, rope, ribbon, hoop, rotation, killer, wall game, tag games, street sports, snow sports, table sports, ice sports, motorized sports, kite sports, time attack, trial, hunter, woodsman, remote control, palla, reversi, metallic silhouette, individual medley, production occupation, movers, scaler, shaper, sampler, molder, taper, trimmer, sorter, measurer, weigher, offbearer, weird green, almost black, herbs and spice, legume, tubers, off green, casino, paradise, derby, plug, label, picture, menu, wall, floor, door, ceiling`).map(key));
+const DROP = new Set(L(`golliwog, golliwogg, kaffir corn, lapp, hottentot, bushman, kaffir cat, old squaw, oldsquaw, jew harp, jews harp, slave maker, slave making ant, slave ant, peckerwood, sawbones, head shrinker, 43 man squamish, war, sports, sport, all other, racing driver, other, dinosaur egg, cats cradle, orange juicer, hash brown squash, vipers, corn, chickadees, tofu, bucket, bow, whip, snake charmer, brass, percussion, cell, people, halo, cuties, wasted, bubble bath, breast milk, tablet, pruno, software, bookmaker, kindred activities, mixed or hybrid, obstacle variations, reduced variants, hybrid codes, team play, throwing, striking, jumping, object spinning, stacking, rope, ribbon, hoop, rotation, killer, wall game, tag games, street sports, snow sports, table sports, ice sports, motorized sports, kite sports, time attack, trial, hunter, woodsman, remote control, palla, reversi, metallic silhouette, individual medley, production occupation, movers, scaler, shaper, sampler, molder, taper, trimmer, sorter, measurer, weigher, offbearer, weird green, almost black, herbs and spice, legume, tubers, off green, casino, paradise, derby, plug, label, picture, menu, wall, floor, door, ceiling`).map(key));
 // ---- WordNet: which branches to read, which to skip, and labels nobody would play ----
 const pull = require('./wordnet.js')(process.argv[3]);
 const WN = {
@@ -59,7 +60,14 @@ const WN = {
   jobs: [['professional#1', 'skilled_worker#1', 'employee#1', 'entertainer#1', 'scientist#1', 'artist#1', 'athlete#1', 'clergyman#1', 'engineer#1', 'merchant#1', 'musician#1', 'health_professional#1', 'farmer#1'], ['servant#1', 'laborer#1', 'serviceman#1']],
   kitchen: [['kitchen_utensil#1', 'kitchen_appliance#1', 'tableware#1', 'crockery#1']], body: [['body_part#1']], colors: [['chromatic_color#1', 'achromatic_color#1']],
 };
-const SECOND = new Set(['fruits', 'vegetables', 'animals', 'drinks', 'kitchen', 'instruments']); // a word's second meaning is fine here
+Object.assign(WN, {
+  clothes: [['clothing#1', 'footwear#1', 'headdress#1']], desserts: [['dessert#1', 'candy#1', 'cake#3', 'cookie#1', 'pastry#2', 'frozen_dessert#1'], ['quiche#1', 'patty#1', 'meat_pie#1']],
+  cities: [['city#1'], [], true], languages: [['natural_language#1']], vehicles: [['vehicle#1']], birds: [['bird#1']],
+  sea: [['fish#1', 'crustacean#1', 'mollusk#1', 'aquatic_mammal#1', 'echinoderm#1', 'coelenterate#1', 'sea_turtle#1']], flowers: [['flower#1']],
+  toys: [['plaything#1', 'board_game#1', 'card_game#1', "child's_game#1", 'table_game#1']],
+});
+const NOTSEA = /fresh ?water|\b(terrestrial|garden|land snail|lakes?|rivers?|streams?|ponds?)\b/i;
+const SECOND = new Set(['clothes', 'desserts', 'cities', 'languages', 'vehicles', 'birds', 'sea', 'flowers', 'toys', 'fruits', 'vegetables', 'animals', 'drinks', 'kitchen', 'instruments']); // a word's second meaning is fine here
 const NOTHUMAN = /\b(birds?|fish|fishes|insects?|animals?|reptiles?|arthropods?|mollus\w*|embryo\w*|fet(us|al)|plants?|fung\w+|spiders?|horses?|cows?|cattle|whales?|crustaceans?|ruminants?|invertebrates?|snakes?|hoof\w*|quadruped\w*|protozoa\w*|sponges?|coelenterates?|lower vertebrates|flagell\w+|oxen|sheep)\b/i;
 const LABEL = {
   animals: /^(animal|.* animal|.*(vertebrate|invertebrate|arthropod|insect|bird|mammal|reptile)$(?<!bird)|amniota|.*(formes|idae|oidea|ata|ida)|genus .*|young|female|male|adult|captive|mutant|migrator|molter|prey|biped|head|stunt|maverick|.*iform bird|blennioid fish|vermin|survivor|stocker|nester|critter|mate|pest|giant|soldier|admiral|firebug|dam|sire|host|parasite|offspring|purebred|thoroughbred|mongrel|half breed|crossbred|pet|feeder|varmint|creepy crawly|darter|setter|nonstarter)$/,
@@ -70,13 +78,22 @@ const LABEL = {
   kitchen: /^(.*utensil|.*appliance|ware|.*ware|cloisonne|petri dish|watch glass|kylix|scyphus|coquille|steel plate|gold plate|silver plate|table service|place setting|cut glass|venetian glass|chalice|grace cup|mustache cup|charcoal burner|cutter)$/,
   fruits: /^(edible fruit|windfall|cling|freestone|cooking apple|eating apple|fruit|berry|citrus|dried fruit|melon ball|delicious|emperor|prima|sweet calabash)$/,
   vegetables: /^(vegetable|.* vegetable|julienne|greens|potherb|salad green|.*fries|baked potato|jacket potato|mashed potato|raw vegetable|fresh bean)$/,
+  clothes: /^(clothing|apparel|outerwear|garment|flatwork|laundry|war paint|seat belt|safety belt|.* clothing|.*wear|purple|blue|holster|shoulder holster|baldric|slops)$/,
+  desserts: /^(sweet|friedcake|dog biscuit|tortilla|tostada|sausage roll|toad in the hole|lobster tart|.*pasty|patty shell|cough drop|lozenge|dumpling|corn fritter|potato pancake)$/,
+  cities: /^(city|metropolis|national capital|state capital|.*capital|port|town|provincial capital|megalopolis|concentration|urban center)$/,
+  languages: /^(natural language|contour language|.* language|tone system)$/,
+  vehicles: /^(vehicle|craft|wreck|ordinary|technical|compact|smoker|skyhook|.*missile|.*vehicle|trial balloon|welcome wagon|sister ship|tin can|minuteman|guard|tracked vehicle|wheeled vehicle|conveyance|public transport|gas guzzler|loaner|used car)$/,
+  birds: /^(bird|.*iform.*|bird of passage|.* seabird|nonpasserine bird|tyrannid|phasianid|wading bird|pelagic bird)$/,
+  sea: /^(crustacean|mollusk|aquatic mammal|echinoderm|coelenterate|food fish|rough fish|.* finned fish|bottom .*|pill bug|woodlouse|garden snail|parr|young fish|pan fish|game fish)$/,
+  flowers: /^(flower|blossom|stock)$/,
+  toys: /^(plaything|golliwog|golliwogg|hobby|casino|draw|contract|auction|pitch|high low|kachina|table game|child s game|cockhorse|napoleon|michigan|samba|bolivia)$/,
   colors: /^(.*color|.*ness|pastel|bleach|.*colored|coloring)$/,
   instruments: /^(.*instrument|.*stop|percussion|drone pipe|chanter|diapason|organ pipe|.*pipe stop|vox .*|pipe|music box|sourdine|chordophone)$/,
 };
 const LATIN = /^[A-Z][a-z]+ [a-z]+(us|a|um|is|i|ae|ens|ax|or|on|es|ix|er|os|ys|us [a-z]+)$/;
 function wordnet(id) {
   if (!WN[id]) return [];
-  return pull(...WN[id]).filter((e) => !(id === 'body' && NOTHUMAN.test(e.gloss)) && !/\(\D*\d{4}/.test(e.gloss) && !/offensive|disparag|slang|obscene|vulgar|derogat/i.test(e.gloss))
+  return pull(...WN[id]).filter((e) => !(id === 'body' && NOTHUMAN.test(e.gloss)) && !(id === 'sea' && NOTSEA.test(e.gloss)) && !(id !== 'cities' && /\(\D*\d{4}/.test(e.gloss)) && !/offensive|disparag|slang|obscene|vulgar|derogat/i.test(e.gloss))
     .map((e) => ({ rank: Object.fromEntries(e.all.map((n) => [n.name, n.rank])), all: e.all.map((n) => n.name), lead: e.all[0].name, ok: e.all.filter((n) => n.rank === 0 || (n.name.includes(' ') && n.rank < 3) || (n.rank === 1 && SECOND.has(id))).map((n) => n.name) }));
 }
 
@@ -102,7 +119,7 @@ for (const c of CATEGORIES) {
     names = [...new Set(names)]; names.forEach((n) => have.set(flat(n), names[0]));
     list.push(names); from.set(names[0], new Set([source]));
   };
-  HAND[c.id].filter((w) => !DROP.has(key(w.split('/')[0]))).forEach((w) => add(w.split('/'), 'typed'));
+  (HAND[c.id] || []).filter((w) => !DROP.has(key(w.split('/')[0]))).forEach((w) => add(w.split('/'), 'typed'));
   // One nickname can belong to two things ("mud puppy" is an axolotl and a hellbender).
   // It goes to the thing it most often means, and the other one stays an answer of its own.
   const entries = wordnet(c.id), owner = new Map(), typedNow = new Set(have.keys());
