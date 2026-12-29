@@ -120,6 +120,14 @@
       if (this.hostId === id) this.passHost();
       this.bump();
     }
+    // The host can remove someone between games, never in the middle of one.
+    kick(id) {
+      const p = this.player(id);
+      if (this.phase !== 'lobby' && this.phase !== 'over') return { error: 'Wait until this game ends.' };
+      if (!p || id === this.hostId) return { error: 'That player already left.' };
+      this.removePlayer(id);
+      return { ok: true };
+    }
     passHost() {
       const next = this.players.find((p) => !p.bot && p.connected);
       this.hostId = next ? next.id : null;
@@ -136,7 +144,7 @@
 
     start() {
       if (this.phase !== 'lobby') return { error: 'The game has already started.' };
-      this.players = this.players.filter((p) => p.bot || p.connected);
+      this.players = this.players.filter((p) => p.connected);
       if (this.players.length < RULES.minPlayers) { this.bump(); return { error: `You need ${RULES.minPlayers} players. Add a bot or two.` }; }
       this.reset();
       for (const p of this.players) Object.assign(p, { alive: true, playing: true, outRound: 0, out: null, rounds: 0 });
@@ -145,7 +153,7 @@
     }
     toLobby() {
       if (this.phase !== 'over') return;
-      this.players = this.players.filter((p) => p.bot || p.connected);
+      this.players = this.players.filter((p) => p.connected);
       for (const p of this.players) { p.alive = false; p.playing = false; }
       if (!this.player(this.hostId)) this.passHost();
       this.phase = 'lobby'; this.reset(); this.bump();

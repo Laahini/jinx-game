@@ -14,7 +14,7 @@
 
   let online = null;   // facts from the server, or false when there is none
   let link = null;     // the current game connection
-  let view = null, deadline = 0, shape = '', message = '', pick = {}, startsAt = 0;
+  let view = null, deadline = 0, shape = '', message = '', pick = {}, startsAt = 0, kickId = 0;
 
   // Bottle cap outline with 21 crimps, like the real thing.
   $('capshape').setAttribute('d', Array.from({ length: 84 }, (_, i) => {
@@ -22,6 +22,10 @@
     return `${i ? 'L' : 'M'}${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`;
   }).join('') + 'z');
   const cap = (p) => `<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#capshape" y="5" fill="#00000030"/><use href="#capshape" fill="${COLORS[p.id % COLORS.length]}"/><circle cx="50" cy="50" r="35" fill="#ffffff2b"/><text x="50" y="63" text-anchor="middle" font-size="36" font-weight="800" fill="#fff" font-family="Outfit,sans-serif">${esc([...p.name][0].toUpperCase() + (p.name.match(/\d+$/) || [''])[0].slice(0, 2))}</text></svg>`;
+
+  // A random label for this browser, so a removed player can't walk straight back in.
+  let device = store.get('device');
+  if (!device) { device = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('device', device); }
 
   // ---- Soda level ----
   const liquid = $('liquid'), still = matchMedia('(prefers-reduced-motion:reduce)');
@@ -50,7 +54,7 @@
       async act(m) {
         const out = m.type === 'answer' ? room.submit(me, m.text) : m.type === 'duel' ? room.duelPick(me, m.hide, m.guess)
           : m.type === 'category' ? room.setCategory(m.id) : m.type === 'bots' ? room.addBots(m.n) : m.type === 'nobots' ? room.removeBots()
-          : m.type === 'start' ? room.start() : m.type === 'again' ? room.toLobby() : null;
+          : m.type === 'kick' ? room.kick(m.id) : m.type === 'start' ? room.start() : m.type === 'again' ? room.toLobby() : null;
         return out || { ok: true };
       },
       close() { clearInterval(timer); },
@@ -71,6 +75,7 @@
         es = new EventSource(`api/events?code=${code}&token=${encodeURIComponent(token)}`);
         es.addEventListener('state', (e) => { fails = 0; show(JSON.parse(e.data)); });
         es.addEventListener('locked', (e) => locked(JSON.parse(e.data)));
+        es.addEventListener('kicked', () => { dead = true; es.close(); quit('The host removed you from that room.'); });
         es.onerror = () => {
           if (dead || es.readyState !== 2) return; // the browser retries by itself
           // A refresh also closes the stream, so wait a beat before giving up the seat.
@@ -129,7 +134,7 @@
     store.set('name', n); return n;
   }
   async function seat(path, data) {
-    const r = await post(path, data);
+    const r = await post(path, { ...data, device });
     if (r.error) { if ($('err')) $('err').textContent = r.error; return; }
     if (r.code !== 'NIGHT') history.replaceState(null, '', '#' + r.code);
     enter(remote(r.code, r.token));
@@ -138,10 +143,16 @@
   // ---- Game ----
   const nameOf = (id) => id === view.you ? 'you' : (view.players.find((p) => p.id === id) || { name: 'someone' }).name;
   const list = (ids) => { const n = ids.map(nameOf); if (n.length > 4) return `${n.slice(0, 3).join(', ')} and ${n.length - 3} more`; return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
+  const canKick = (p) => isHost() && !view.nightly && p.on && p.id !== view.you && (view.phase === 'lobby' || view.phase === 'over');
+  function kickBar() {
+    const p = view.players.find((x) => x.id === kickId);
+    if (p && canKick(p)) return `<div class="row kick" role="group" aria-label="Remove a player"><b class="grow">Remove ${esc(p.name)}?</b><button data-do="kick">Remove</button><button class="alt" data-do="keep">Keep</button></div>`;
+    return view.players.some(canKick) ? '<p class="small">Tap a player to remove them.</p>' : '';
+  }
   function caps(players, lockedIds = []) {
     const me = players.filter((p) => p.id === view.you), rest = players.filter((p) => p.id !== view.you);
     const all = me.concat(rest.sort((a, b) => b.alive - a.alive));
-    return `<ul class="caps ${players.length > 14 ? 'crowd' : ''}">${all.map((p) => `<li data-p="${p.id}" class="${view.phase !== 'lobby' && p.playing && !p.alive ? 'out' : ''} ${lockedIds.includes(p.id) ? 'in' : ''}" title="${esc(p.name)}">${cap(p)}<span>${p.id === view.you ? 'You' : esc(p.name)}</span></li>`).join('')}</ul>`;
+    return `<ul class="caps ${players.length > 14 ? 'crowd' : ''}">${all.map((p) => `<li data-p="${p.id}" class="${view.phase !== 'lobby' && p.playing && !p.alive ? 'out' : ''} ${lockedIds.includes(p.id) ? 'in' : ''}" title="${esc(p.name)}">${canKick(p) ? `<button class="capbtn" data-kick="${p.id}" aria-label="Remove ${esc(p.name)}">` : ''}${cap(p)}<span>${p.id === view.you ? 'You' : esc(p.name)}</span>${canKick(p) ? '</button>' : ''}</li>`).join('')}</ul>`;
   }
   function burnt() {
     if (!view.burned.length) return '';
@@ -155,7 +166,7 @@
     return `<section class="label">
       ${view.nightly ? `<h2>Starts in <span id="count"></span></h2><p>The category is <b>${esc(view.category.name)}</b>. Keep this page open and it starts by itself.</p>`
         : link.local ? '<h2>Go again?</h2>' : `<div><p>Friends join with this code</p><p class="code">${esc(view.code)}</p></div><button class="alt" data-do="invite" style="justify-self:start">Copy invite link</button>`}
-      <p><b>${plural(view.players.length, 'player')}</b></p>${caps(view.players)}</section>
+      <p><b>${plural(view.players.length, 'player')}</b></p>${caps(view.players)}${kickBar()}</section>
     ${view.nightly ? '' : `<section class="label"><p><b>Category</b></p>${isHost()
         ? `<div class="chips">${J.categories.map((c) => `<button data-cat="${c.id}" aria-pressed="${c.id === view.category.id}">${c.name}</button>`).join('')}</div>
       <div class="row"><button class="alt" data-do="bots">Add 3 bots</button>${view.players.some((p) => p.bot) ? '<button class="link" data-do="nobots">Remove bots</button>' : ''}</div>
@@ -219,7 +230,7 @@
       ${view.deadliest ? `<p class="locked" style="text-transform:none"><span class="cap1">${esc(view.deadliest[0])}</span> was the deadliest word. It took out ${view.deadliest[1]}.</p>` : ''}
       <div class="row">${isHost() ? '<button class="grow" data-do="again">Play again</button>' : ''}${me.playing ? '<button class="alt grow" data-do="share">Copy my result</button>' : ''}</div>
       ${isHost() || view.nightly ? '' : `<p>Waiting for ${esc(nameOf(view.hostId))} to set up the next one.</p>`}<p class="err" role="status" id="err"></p></section>
-      <section class="label">${caps(r.all)}</section>${burnt()}`;
+      <section class="label">${caps(r.all)}${kickBar()}</section>${burnt()}`;
   }
 
   function show(v) {
@@ -227,7 +238,7 @@
     view = v; deadline = performance.now() + v.endsIn; startsAt = performance.now() + (v.startsIn || 0);
     const newPhase = !before || before.phase !== v.phase || before.round !== v.round;
     if (newPhase) {
-      message = ''; pick = {};
+      message = ''; pick = {}; kickId = 0;
       if (v.phase === 'answer' || v.phase === 'duel') { const now = 8 + 87 * v.endsIn / v.duration; level(now, 8, Math.max(1, v.endsIn)); }
       else level(v.phase === 'over' ? 20 : 8, v.phase === 'over' ? 70 : v.phase === 'lobby' ? 38 : 30, 1200);
     }
@@ -240,6 +251,7 @@
     if ($('ans')) $('ans').focus({ preventScroll: true });
     locked(v.locked); clock();
   }
+  const redraw = () => show({ ...view, endsIn: deadline - performance.now(), startsIn: startsAt - performance.now() });
   function locked(ids) {
     if (!view) return;
     view.locked = ids;
@@ -274,6 +286,8 @@
     if (d.cat) return send({ type: 'category', id: d.cat });
     if (d.word) return send({ type: 'answer', text: d.word });
     if (d.hide || d.guess) { const k = d.hide ? 'hide' : 'guess'; pick[k] = d[k]; for (const x of app.querySelectorAll(`[data-${k}]`)) x.setAttribute('aria-pressed', x === b); app.querySelector('[data-do=duel]').disabled = !(pick.hide && pick.guess); return; }
+    if (d.kick || d.do === 'keep') { kickId = +d.kick || 0; redraw(); const k = app.querySelector('[data-do=kick]'); if (k) k.focus({ preventScroll: true }); return; }
+    if (d.do === 'kick') { const id = kickId; kickId = 0; redraw(); return send({ type: 'kick', id }); }
     if (d.do === 'practice') { const n = myName(); if (n) enter(practice(n)); }
     if (d.do === 'create') { const n = myName(); if (n) seat('room', { name: n }); }
     if (d.do === 'night') { const n = myName(); if (n) seat('join', { name: n, code: 'NIGHT' }); }

@@ -46,11 +46,12 @@ function newCode() {
 const night = open(NIGHT, { category: dailyCategory(dateKey(nightlyAt)) });
 night.nightly = true;
 
-function sit(box, name) {
+const deviceOf = (m) => String(m.device || '').slice(0, 40);
+function sit(box, name, device) {
   const p = box.room.addPlayer(name);
   if (p.error) return p;
   const token = crypto.randomBytes(18).toString('base64url');
-  box.seats.set(token, { id: p.id, streams: new Set(), leftAt: Date.now() });
+  box.seats.set(token, { id: p.id, device, streams: new Set(), leftAt: Date.now() });
   return { code: box.room.code, token };
 }
 
@@ -88,7 +89,7 @@ setInterval(() => {
     if (box.nightly) {
       if (now >= nightlyAt) {
         if (r.phase === 'lobby') {
-          r.players = r.players.filter((p) => p.bot || p.connected);
+          r.players = r.players.filter((p) => p.connected);
           if (r.players.some((p) => !p.bot)) { if (r.players.length < 8) r.addBots(8 - r.players.length); r.start(); }
         }
         nightlyAt = nextNightly(now);
@@ -142,6 +143,16 @@ function act(box, seat, m) {
     case 'category': r.setCategory(m.id); return { ok: true };
     case 'bots': if (r.phase === 'lobby') r.addBots(Math.min(10, Math.max(1, m.n | 0))); return { ok: true };
     case 'nobots': r.removeBots(); return { ok: true };
+    case 'kick': {
+      const out = r.kick(Number(m.id));
+      if (out.error) return out;
+      for (const [token, s] of box.seats) if (s.id === Number(m.id)) {
+        if (s.device) (box.banned = box.banned || new Set()).add(s.device); // keeps that browser out of this room
+        box.seats.delete(token);
+        for (const x of s.streams) { send(x, 'kicked', {}); x.end(); }
+      }
+      return out;
+    }
     case 'start': return r.start();
     case 'again': r.toLobby(); return { ok: true };
   }
@@ -174,11 +185,12 @@ const server = http.createServer(async (req, res) => {
         if (!nameOk(m.name)) return reply(res, 200, { error: 'Please pick a different name.' });
         if (p === '/api/room') {
           if (rooms.size >= MAX_ROOMS) return reply(res, 503, { error: 'Every room is taken right now. Try again soon.' });
-          return reply(res, 200, sit(open(newCode(), { category: dailyCategory(dateKey(Date.now())) }), m.name));
+          return reply(res, 200, sit(open(newCode(), { category: dailyCategory(dateKey(Date.now())) }), m.name, deviceOf(m)));
         }
         const box = rooms.get(String(m.code || '').trim().toUpperCase());
         if (!box) return reply(res, 404, { error: 'No room has that code.' });
-        return reply(res, 200, sit(box, m.name));
+        if (box.banned && box.banned.has(deviceOf(m))) return reply(res, 403, { error: 'The host removed you from that room.' });
+        return reply(res, 200, sit(box, m.name, deviceOf(m)));
       }
       if (p === '/api/act') {
         const box = rooms.get(String(m.code || '').toUpperCase());

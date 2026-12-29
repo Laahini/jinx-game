@@ -16,6 +16,21 @@ server.listen(0, async () => {
     assert((await post('join', { code: 'ZZZZ', name: 'x' })).error);
     assert.strictEqual((await fetch(base + '/../server.js')).status, 404); assert.strictEqual((await fetch(base + '/%2e%2e/server.js')).status, 404);
     assert(/different name/.test((await post('room', { name: 'f.u.c.k' })).error)); assert(/different name/.test((await post('join', { code: 'NIGHT', name: 'nazi' })).error)); assert((await post('join', { code: 'NIGHT', name: 'Harshit' })).token);
+    { // Host removes someone: they hear about it, can't act or rejoin, others can
+      const h = await post('room', { name: 'Host', device: 'h' }), g = await post('join', { code: h.code, name: 'Guest', device: 'g' });
+      let hv, gv; await listen(h, (v) => { hv = v; }); let heard = '';
+      const r = await fetch(`${base}/api/events?code=${g.code}&token=${g.token}`); const all = (async () => { for await (const c of r.body) heard += Buffer.from(c); })();
+      await new Promise((ok) => setTimeout(ok, 300)); const id = hv.players.find((p) => p.name === 'Guest').id;
+      assert(/host/.test((await post('act', { ...g, type: 'kick', id: hv.you })).error));
+      assert((await post('act', { ...h, type: 'kick', id: hv.you })).error);
+      assert((await post('act', { ...h, type: 'kick', id })).ok); await all; assert(heard.includes('event: kicked'));
+      assert((await post('act', { ...g, type: 'answer', text: 'x' })).error);
+      assert(/removed/.test((await post('join', { code: h.code, name: 'Sneaky', device: 'g' })).error));
+      assert((await post('join', { code: h.code, name: 'Friend', device: 'f' })).token);
+      await new Promise((ok) => setTimeout(ok, 300)); assert.deepStrictEqual(hv.players.map((p) => p.name), ['Host', 'Friend']);
+      const n = await post('join', { code: 'NIGHT', name: 'Nina' }); assert(/host/.test((await post('act', { ...n, type: 'kick', id: 1 })).error));
+      console.log('kick pass');
+    }
     const N = 100, host = await post('room', { name: 'Host' }), seats = [host];
     const tj = Date.now();
     for (let i = 1; i < N; i++) seats.push(await post('join', { code: host.code, name: 'Sam' }));
