@@ -12,7 +12,8 @@
     closingRound: 7,   // from here everyone picks off one short shared list
     maxDuels: 6, maxBlankReplays: 2,
     hints: 4,          // spelling suggestions per player each round
-    flavors: 4, labels: 18,
+    pictures: 18,
+    looks: ['#ff7a2f #fff0dc', '#7ff0c0 #16505c', '#35a7b5 #fff0dc', '#fff0dc #ff7a2f', '#e8413c #fff0dc', '#8a5bd6 #ffd23f', '#ff8fb3 #ffffff', '#ffd23f #1f4fa0', '#4fc267 #fff0dc', '#1f4fa0 #ff8fb3'], // can color, label color
   };
 
   // ---- Answer checking ----
@@ -146,10 +147,11 @@
       this.bump();
       return p;
     }
-    // A can is a flavor and a label. Label 0 is the player's initial.
+    // A can has a color, a label color and a picture. Picture 0 is the player's initial.
     look(o) {
-      const ok = (v, n) => Number.isInteger(v) && v >= 0 && v <= n, r = (n) => Math.floor(this.random() * n);
-      return { f: o && ok(o.f, RULES.flavors - 1) ? o.f : r(RULES.flavors), e: o && ok(o.e, RULES.labels) ? o.e : 0 };
+      const hex = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+      const [a, l] = RULES.looks[Math.floor(this.random() * RULES.looks.length)].split(' '), own = o && hex(o.a) && hex(o.l);
+      return { a: own ? o.a.toLowerCase() : a, l: own ? o.l.toLowerCase() : l, e: o && Number.isInteger(o.e) && o.e >= 0 && o.e <= RULES.pictures ? o.e : 0 };
     }
     setLook(id, look) {
       const p = this.player(id);
@@ -160,7 +162,7 @@
     addBots(n) {
       for (let k = 0; k < n && this.players.length < RULES.maxPlayers; k++) {
         const free = BOTS.filter((b) => !this.players.some((p) => p.name === b));
-        this.addPlayer(free.length ? free[Math.floor(this.random() * free.length)] : 'Bot', { bot: true, look: { e: Math.floor(this.random() * (RULES.labels + 1)) } });
+        this.addPlayer(free.length ? free[Math.floor(this.random() * free.length)] : 'Bot', { bot: true, look: { e: Math.floor(this.random() * (RULES.pictures + 1)) } });
       }
     }
     removeBots() { if (this.phase === 'lobby') { this.players = this.players.filter((p) => !p.bot); this.bump(); } }

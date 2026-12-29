@@ -20,20 +20,29 @@
   let view = null, deadline = 0, shape = '', message = '', pick = {}, startsAt = 0, kickId = 0;
 
   const initial = (name) => (((name || '').match(/[\p{L}\p{N}]/u) || ['?'])[0]).toUpperCase();
-  const can = (look, name) => `<span class="tin" style="--k:${Art.ink(look.f)}">${look.e ? tin(Art.mine(look.f, Art.emblems[look.e - 1])) : `${tin(Art.can(look.f))}<i>${esc(initial(name))}</i>`}</span>`;
-  const dot = (p, out) => (out ? `<span class="tin">${tin(Art.crushed(p.look.f))}</span>` : can(p.look, p.name));
+  const can = (look, name) => `<span class="tin" style="--k:${Art.ink(look)}">${tin(Art.mine(look))}${look.e ? '' : `<i>${esc(initial(name))}</i>`}</span>`;
+  const dot = (p, out) => (out ? `<span class="tin">${tin(Art.crushed(p.look))}</span>` : can(p.look, p.name));
 
   // Your own can, remembered on this browser
-  let look = { f: Math.floor(Math.random() * 4), e: 0 }, making = false;
-  try { const l = JSON.parse(store.get('look')); if (l && l.f >= 0 && l.f < 4 && l.e >= 0 && l.e <= Art.emblems.length) look = { f: l.f | 0, e: l.e | 0 }; } catch { /* start fresh */ }
-  const canName = () => (view ? nameOf2(view.you) : $('name') ? $('name').value : store.get('name')) || '';
+  const SWATCHES = ['#e8413c', '#ff7a2f', '#ffd23f', '#4fc267', '#7ff0c0', '#35a7b5', '#3b8be0', '#1f4fa0', '#8a5bd6', '#ff8fb3', '#96582f', '#fff0dc', '#33424b'];
+  const NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Mint', 'Teal', 'Blue', 'Navy', 'Purple', 'Pink', 'Brown', 'Cream', 'Black'];
+  const isHex = (c) => /^#[0-9a-f]{6}$/i.test(c);
+  let look, making = false;
+  { const [a, l] = J.RULES.looks[Math.floor(Math.random() * J.RULES.looks.length)].split(' '); look = { a, l, e: 0 }; }
+  try {
+    const o = JSON.parse(store.get('look'));
+    if (o && Art.flavors[o.f]) [o.a, o.l] = Art.flavors[o.f]; // a can from before colors were free
+    if (o && isHex(o.a) && isHex(o.l) && o.e >= 0 && o.e <= Art.pictures.length) look = { a: o.a, l: o.l, e: o.e | 0 };
+  } catch { /* start fresh */ }
   const nameOf2 = (id) => (view.players.find((p) => p.id === id) || {}).name;
+  const canName = () => (view ? nameOf2(view.you) : $('name') ? $('name').value : store.get('name')) || '';
   function maker(name) {
     if (!making) return `<div class="mycan">${can(look, name)}<div><button class="alt" data-do="make">Design your can</button></div></div>`;
-    const pickBtn = (kind, v, on, label) => `<button type="button" data-${kind}="${v}" aria-pressed="${on}" aria-label="${label}">${can(kind === 'flavor' ? { f: v, e: look.e } : { f: look.f, e: v }, name)}</button>`;
+    const colors = (part, title) => `<h3>${title}</h3><div class="swatches">${SWATCHES.map((c, i) => `<button type="button" data-${part}="${c}" style="--c:${c}" aria-pressed="${look[part] === c}" aria-label="${NAMES[i]}"></button>`).join('')}
+      <label class="any" style="--c:${look[part]}" data-on="${!SWATCHES.includes(look[part])}"><input type="color" data-part="${part}" value="${look[part]}" aria-label="${title}, any color"></label></div>`;
     return `<div class="maker inset"><div class="big">${can(look, name)}</div>
-      <h3>Flavor</h3><div class="picks four">${Art.flavors.map((n, f) => pickBtn('flavor', f, f === look.f, n)).join('')}</div>
-      <h3>Label</h3><div class="picks">${['Your initial', ...Art.emblems].map((n, e) => pickBtn('label', e, e === look.e, n)).join('')}</div>
+      ${colors('a', 'Can color')}${colors('l', 'Label color')}
+      <h3>Picture</h3><div class="picks">${['Your initial', ...Art.pictures].map((n, e) => `<button type="button" data-pic="${e}" aria-pressed="${e === look.e}" aria-label="${n}">${can({ ...look, e }, name)}</button>`).join('')}</div>
       <button data-do="made">Done</button></div>`;
   }
   const redoMaker = () => { const m = $('maker'); if (m) m.innerHTML = maker(canName()); };
@@ -53,7 +62,7 @@
     liquid.style.transform = at(to);
     if (!still.matches && liquid.animate) pour = liquid.animate([{ transform: at(from) }, { transform: at(to) }], { duration: ms, easing });
   }
-  liquid.innerHTML = Array.from({ length: 12 }, (_, i) => `<s class="bub" style="left:${(i * 37 + 5) % 97}%;width:${8 + i % 3 * 4}px;height:${8 + i % 3 * 4}px;animation-duration:${8 + i * 3 % 9}s;animation-delay:-${i * 1.9}s"></s>`).join('');
+  liquid.insertAdjacentHTML('afterend', Array.from({ length: 16 }, (_, i) => `<s class="bub" style="left:${(i * 37 + 5) % 97}%;width:${8 + i % 3 * 4}px;height:${8 + i % 3 * 4}px;animation-duration:${8 + i * 3 % 9}s;animation-delay:-${i * 1.9}s"></s>`).join(''));
 
   // ---- Connections ----
   function practice(name) {
@@ -116,14 +125,15 @@
   }
 
   // ---- Home ----
+  const SAME = { a: Art.flavors[0][0], l: Art.flavors[0][1], e: 0 };
   function home(why = '', code = '') {
     const name = store.get('name') || '';
     level(16, 16, 1);
     app.className = 'home';
-    const shelf = (from) => `<div class="shelf">${J.categories.slice(from, from + 6).map((c, i) => (from ? i === 4 : i === 1) ? `<img class="same" src="${Art.can(0, 'fruits')}" alt="">` : catCan(c.id === 'fruits' ? 'colors' : c.id)).join('')}</div>`;
+    const shelf = (from) => `<div class="shelf">${J.categories.slice(from, from + 4).map((c, i) => from + i === 1 || from + i === 10 ? `<img class="same" src="${Art.can(0, 'fruits')}" alt="">` : catCan(c.id === 'fruits' ? 'colors' : c.id)).join('')}</div>`;
     app.innerHTML = `<div class="machine">
       <header class="inset sign"><h1>Jinx</h1><p>Say the same thing as anyone else and you’re both out.</p></header>
-      <div class="inset shelves" aria-hidden="true">${shelf(0)}${shelf(6)}</div>
+      <div class="inset shelves" aria-hidden="true">${shelf(0)}${shelf(4)}${shelf(8)}</div>
       <section class="inset panel">
         <div><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="nickname" value="${esc(name)}"></div>
         <div id="maker">${maker(name)}</div>
@@ -136,7 +146,7 @@
     <section class="card" ${online ? '' : 'hidden'}><div class="row"><div class="grow"><h3>Tonight’s big game</h3><p class="mute" id="nightline"></p></div><button class="alt" data-do="night">Join the lobby</button></div></section>
     <section class="card"><ul class="how">
       <li><div>${tin(Art.can(1))}</div><h3>Think of one</h3><p class="mute">Everyone gets one category and types an answer in secret.</p></li>
-      <li><div>${tin(Art.crushed(0))}${tin(Art.crushed(0))}</div><h3>Match and get crushed</h3><p class="mute">If anyone else said it too, you all go down together.</p></li>
+      <li><div>${tin(Art.crushed(SAME))}${tin(Art.crushed(SAME))}</div><h3>Match and get crushed</h3><p class="mute">If anyone else said it too, you all go down together.</p></li>
       <li><div>${tin(Art.can(3))}</div><h3>Last can wins</h3><p class="mute">Every word played is gone for good, so it keeps getting harder.</p></li></ul></section>`;
     if (code && !name) $('name').focus();
     clock();
@@ -224,7 +234,7 @@
   }
   function reveal() {
     const l = view.last, [head, line] = verdict();
-    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.slice(0, 4).map((id) => ((p) => (p.alive ? tin(p.look.e ? Art.mine(p.look.f, Art.emblems[p.look.e - 1]) : Art.can(p.look.f)) : tin(Art.crushed(p.look.f))))(view.players.find((p) => p.id === id))).join('')}</span>`;
+    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.slice(0, 4).map((id) => ((p) => tin(p.alive ? Art.mine(p.look) : Art.crushed(p.look)))(view.players.find((p) => p.id === id))).join('')}</span>`;
     const item = (ids, title, text, boom) => `<li ${boom ? 'class="boom"' : ''}>${who(ids)}<span class="txt"><strong class="cap1">${title}</strong><span class="mute">${text}</span></span></li>`;
     let rows;
     if (l.kind === 'duel') rows = l.picks.map((p) => item([p.id], esc(nameOf(p.id)), `Hid behind ${esc(p.hide)} and ${p.guess ? `guessed ${esc(p.guess)}` : 'didn’t guess'}`)).join('');
@@ -316,12 +326,13 @@
   app.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (d.flavor || d.label || d.do === 'make' || d.do === 'made') {
-      if (d.flavor) look = { ...look, f: +d.flavor };
-      if (d.label) look = { ...look, e: +d.label };
+    if (d.a || d.l || d.pic || d.do === 'make' || d.do === 'made') {
+      if (d.a) look = { ...look, a: d.a };
+      if (d.l) look = { ...look, l: d.l };
+      if (d.pic) look = { ...look, e: +d.pic };
       if (d.do) making = d.do === 'make';
       store.set('look', JSON.stringify(look));
-      const key = d.flavor ? `[data-flavor="${d.flavor}"]` : d.label ? `[data-label="${d.label}"]` : '#maker button';
+      const key = d.a ? `[data-a="${d.a}"]` : d.l ? `[data-l="${d.l}"]` : d.pic ? `[data-pic="${d.pic}"]` : '#maker button';
       redoMaker(); const next = app.querySelector(key); if (next) next.focus({ preventScroll: !d.do });
       if (view && !d.do) send({ type: 'look', look });
       return;
@@ -341,6 +352,16 @@
     if (d.do === 'invite') { if (await copy(`${site()}#${view.code}`, 'Invite link copied.')) b.textContent = 'Copied'; }
     if (d.do === 'share') copy(result().text + (link.local ? '' : '\n' + site()), 'Copied. Paste it in the group chat.');
   });
+  // Any color. The cans follow along while you drag, and the room hears once you settle.
+  app.addEventListener('input', (e) => {
+    const part = e.target.dataset.part; if (!part) return;
+    look = { ...look, [part]: e.target.value }; const box = $('maker'), name = canName();
+    box.querySelector('.big').innerHTML = can(look, name);
+    for (const b of box.querySelectorAll('[data-pic]')) b.innerHTML = can({ ...look, e: +b.dataset.pic }, name);
+    for (const b of box.querySelectorAll(`[data-${part}]`)) b.setAttribute('aria-pressed', b.dataset[part] === look[part]);
+    e.target.parentNode.style.setProperty('--c', look[part]); e.target.parentNode.dataset.on = !SWATCHES.includes(look[part]);
+  });
+  app.addEventListener('change', (e) => { if (e.target.dataset.part) { store.set('look', JSON.stringify(look)); if (view) send({ type: 'look', look }); } });
   app.addEventListener('input', (e) => { if (e.target.id === 'name' && !look.e) for (const i of app.querySelectorAll('#maker i')) i.textContent = initial(e.target.value); });
   app.addEventListener('submit', (e) => {
     e.preventDefault();
