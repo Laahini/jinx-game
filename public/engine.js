@@ -54,7 +54,7 @@
   const group = (c) => ('aeiou'.includes(c) ? 'a' : c);
 
   const cats = words.CATEGORIES.map((c) => {
-    const lookup = new Map(), list = [], extra = new Set(), kinds = new Map();
+    const lookup = new Map(), list = [], extra = new Set();
     const put = (entry, isExtra) => {
       const names = entry.split('/').map((n) => n.trim());
       for (const n of names) { const k = squash(clean(n)); if (!lookup.has(k)) lookup.set(k, names[0]); }
@@ -63,9 +63,8 @@
     for (const entry of c.words) put(entry);
     for (const entry of (wide.MORE[c.id] || '').split(',').filter(Boolean)) put(entry, true);
     for (const [word, also] of Object.entries(wide.ALIAS[c.id] || {})) for (const n of also.split(',')) { const k = squash(clean(n)); if (!lookup.has(k)) lookup.set(k, word); }
-    for (const [word, all] of Object.entries(wide.KINDS[c.id] || {})) for (const n of all.split(',')) { const k = squash(clean(n)); if (!lookup.has(k)) kinds.set(k, word); }
     const keys = [...lookup].map(([k, word]) => ({ k, s: sound(k), word, extra: extra.has(word) }));
-    return { id: c.id, name: c.name, list, extra, lookup, kinds, keys }; // list is the familiar words, extra is accepted too
+    return { id: c.id, name: c.name, list, extra, lookup, keys }; // list is the familiar words, extra is accepted too
   });
   const category = (id) => cats.find((c) => c.id === id);
 
@@ -84,7 +83,6 @@
     s = s.replace(/^(a|an|the|my|some) (?=.)/, '');
     s = IRREGULAR[s] || s;
     for (const f of forms(s)) { const hit = cat.lookup.get(squash(f)); if (hit) return { word: hit }; }
-    for (const f of forms(s)) { const kind = cat.kinds.get(squash(f)); if (kind) return { maybe: [kind], kind: true }; }
     const q = squash(s), n = q.length;
     if (n < 4) return {};
     const max = n >= 10 ? 3 : n >= 6 ? 2 : 1, qs = sound(q), best = new Map();
@@ -249,8 +247,8 @@
       const r = judge(this.cat, text), w = r.word, Up = (x) => x[0].toUpperCase() + x.slice(1);
       if (!w) {
         const open = (r.maybe || []).filter((x) => (this.shortlist ? this.shortlist.includes(x) : !this.used.has(x)));
-        if (r.maybe && !open.length && !this.shortlist) return { error: r.kind ? `That counts as ${r.maybe[0]}, which is already burned.` : `If you mean ${r.maybe[0]}, it’s already burned.` };
-        if (open.length && p.hints < RULES.hints) { p.hints++; return { error: r.kind ? 'Breeds all count as one animal. Use this?' : 'Did you mean this?', maybe: open }; }
+        if (r.maybe && !open.length && !this.shortlist) return { error: `If you mean ${r.maybe[0]}, it’s already burned.` };
+        if (open.length && p.hints < RULES.hints) { p.hints++; return { error: 'Did you mean this?', maybe: open }; }
         return { error: r.near || r.maybe ? 'So close. Check your spelling.' : 'That one isn’t on the list. Try another.' };
       }
       if (this.shortlist) { if (!this.shortlist.includes(w)) return { error: 'Pick from the words on the board.' }; }
