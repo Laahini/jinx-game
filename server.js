@@ -49,7 +49,7 @@ night.nightly = true;
 
 const deviceOf = (m) => String(m.device || '').slice(0, 40);
 function sit(box, m) {
-  const p = box.room.addPlayer(m.name), device = deviceOf(m);
+  const p = box.room.addPlayer(m.name, { look: m.look }), device = deviceOf(m);
   if (p.error) return p;
   const token = crypto.randomBytes(18).toString('base64url');
   box.seats.set(token, { id: p.id, device, streams: new Set(), leftAt: Date.now() });
@@ -137,6 +137,7 @@ function act(box, seat, m) {
   switch (m.type) {
     case 'answer': return r.submit(id, String(m.text || '').slice(0, 60));
     case 'duel': return r.duelPick(id, String(m.hide), String(m.guess));
+    case 'look': return r.setLook(id, m.look);
     case 'leave': r.removePlayer(id); for (const s of seat.streams) s.end(); return { ok: true, left: true };
   }
   if (!host) return { error: 'Only the host can do that.' };

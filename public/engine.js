@@ -1,7 +1,9 @@
 // The rules of Jinx. No network and no page code in here, so the server and
 // the practice mode in the browser run exactly the same game.
 (function (root) {
-  const words = typeof module !== 'undefined' && module.exports ? require('./words.js') : root.JinxWords;
+  const node = typeof module !== 'undefined' && module.exports;
+  const words = node ? require('./words.js') : root.JinxWords;
+  const wide = node ? require('./more.js') : root.JinxMore;
 
   const RULES = {
     minPlayers: 3, maxPlayers: 120,
@@ -9,6 +11,8 @@
     reveal: 6500, duel: 14000,
     closingRound: 7,   // from here everyone picks off one short shared list
     maxDuels: 6, maxBlankReplays: 2,
+    hints: 4,          // spelling suggestions per player each round
+    flavors: 4, labels: 18,
   };
 
   // ---- Answer checking ----
@@ -28,39 +32,78 @@
   }
   const IRREGULAR = { mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth', wolves: 'wolf', oxen: 'ox', policemen: 'policeman' };
 
-  // One typo: a wrong, missing, extra or swapped letter.
-  function oneTypo(a, b) {
-    if (Math.abs(a.length - b.length) > 1) return false;
-    let i = 0;
-    while (i < a.length && i < b.length && a[i] === b[i]) i++;
-    if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
-    if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
-    return a.slice(i + 1) === b.slice(i + 1) ||
-      (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  // How many letters are wrong, missing, extra or swapped. Stops early past max.
+  function typos(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let two = [], one = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i]; let low = i;
+      for (let j = 1; j <= b.length; j++) {
+        let v = Math.min(one[j] + 1, row[j - 1] + 1, one[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, two[j - 2] + 1);
+        row.push(v); if (v < low) low = v;
+      }
+      if (low > max) return max + 1;
+      two = one; one = row;
+    }
+    return one[b.length];
   }
+  // Roughly how a word sounds, so "zylofone" finds xylophone.
+  const sound = (s) => s.replace(/^(kn|gn|pn)/, 'n').replace(/^wr/, 'r').replace(/^ps/, 's').replace(/ph/g, 'f').replace(/gh(?=t)/g, '')
+    .replace(/ck|q|c(?=[aoulrkt])|c$/g, 'k').replace(/^x|z|c(?=[iey])/g, 's').replace(/^j|g(?=[iey])/g, 'j').replace(/y|ee|ie|ea/g, 'i').replace(/(.)\1+/g, '$1');
+  const group = (c) => ('aeiou'.includes(c) ? 'a' : c);
 
   const cats = words.CATEGORIES.map((c) => {
-    const lookup = new Map(), list = [];
-    for (const entry of c.words) {
+    const lookup = new Map(), list = [], extra = new Set(), kinds = new Map();
+    const put = (entry, isExtra) => {
       const names = entry.split('/').map((n) => n.trim());
-      list.push(names[0]);
       for (const n of names) { const k = squash(clean(n)); if (!lookup.has(k)) lookup.set(k, names[0]); }
-    }
-    return { id: c.id, name: c.name, list, lookup };
+      if (isExtra) extra.add(names[0]); else list.push(names[0]);
+    };
+    for (const entry of c.words) put(entry);
+    for (const entry of (wide.MORE[c.id] || '').split(',').filter(Boolean)) put(entry, true);
+    for (const [word, also] of Object.entries(wide.ALIAS[c.id] || {})) for (const n of also.split(',')) { const k = squash(clean(n)); if (!lookup.has(k)) lookup.set(k, word); }
+    for (const [word, all] of Object.entries(wide.KINDS[c.id] || {})) for (const n of all.split(',')) { const k = squash(clean(n)); if (!lookup.has(k)) kinds.set(k, word); }
+    const keys = [...lookup].map(([k, word]) => ({ k, s: sound(k), word, extra: extra.has(word) }));
+    return { id: c.id, name: c.name, list, extra, lookup, kinds, keys }; // list is the familiar words, extra is accepted too
   });
   const category = (id) => cats.find((c) => c.id === id);
 
-  function check(cat, text) {
-    let s = clean(text).replace(/^(a|an|the) /, '');
-    if (!s) return null;
+  // Reads one answer. Gives back one of
+  //   { word }              it's on the list
+  //   { word, fixed: true } a familiar word with a small slip, corrected
+  //   { maybe: [words] }    close enough to ask "did you mean"
+  //   { near: true }        close to something rare, but we won't say what
+  // Rare words are never filled in from a loose guess, or players could type
+  // gibberish and be handed a safe answer.
+  function judge(cat, text) {
+    let s = clean(text);
+    if (!s) return {};
+    const exact = cat.lookup.get(squash(s));
+    if (exact) return { word: exact };
+    s = s.replace(/^(a|an|the|my|some) (?=.)/, '');
     s = IRREGULAR[s] || s;
-    for (const f of forms(s)) { const hit = cat.lookup.get(squash(f)); if (hit) return hit; }
-    const q = squash(s);
-    if (q.length < 5) return null;
-    const near = new Set();
-    for (const [k, w] of cat.lookup) if (k.length >= 5 && oneTypo(q, k)) near.add(w);
-    return near.size === 1 ? [...near][0] : null; // two possible words: ask again
+    for (const f of forms(s)) { const hit = cat.lookup.get(squash(f)); if (hit) return { word: hit }; }
+    for (const f of forms(s)) { const kind = cat.kinds.get(squash(f)); if (kind) return { maybe: [kind], kind: true }; }
+    const q = squash(s), n = q.length;
+    if (n < 4) return {};
+    const max = n >= 10 ? 3 : n >= 6 ? 2 : 1, qs = sound(q), best = new Map();
+    for (const e of cat.keys) {
+      if (e.k.length < 4 || group(e.s[0]) !== group(qs[0])) continue;
+      const d = Math.min(typos(q, e.k, max), typos(qs, e.s, max - 1) + 1);
+      if (d > max) continue;
+      const old = best.get(e.word);
+      if (!old || d < old.d) best.set(e.word, { word: e.word, d, extra: e.extra });
+    }
+    const found = [...best.values()].sort((a, b) => a.d - b.d || a.extra - b.extra);
+    if (!found.length) return {};
+    const [top, next] = found;
+    const sure = !top.extra && (top.d === 1 ? n >= 5 : top.d === 2 && n >= 8);
+    if (sure && !(next && next.d === top.d && !next.extra)) return { word: top.word, fixed: true };
+    const maybe = found.filter((f) => !f.extra || (f.d === 1 && n >= 6) || (f.d === 2 && n >= 9)).filter((f) => f.d <= top.d + 1).slice(0, 3).map((f) => f.word);
+    return maybe.length ? { maybe } : { near: true };
   }
+  const check = (cat, text) => judge(cat, text).word || null;
 
   function dailyCategory(dateKey) {
     let h = 0;
@@ -99,16 +142,27 @@
       let base = String(name || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
       let n = base, i = 2;
       while (this.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) n = `${base.slice(0, 13)} ${i++}`;
-      const p = { id: this.nextId++, name: n, bot: !!opts.bot, connected: true, alive: false, playing: false, outRound: 0, out: null, answer: null, lockedAt: 0, rounds: 0, pick: null, wins: 0 };
+      const p = { id: this.nextId++, name: n, bot: !!opts.bot, connected: true, alive: false, playing: false, outRound: 0, out: null, answer: null, lockedAt: 0, rounds: 0, pick: null, wins: 0, look: this.look(opts.look), hints: 0, typed: null };
       this.players.push(p);
       if (!p.bot && !this.player(this.hostId)) this.hostId = p.id;
       this.bump();
       return p;
     }
+    // A can is a flavor and a label. Label 0 is the player's initial.
+    look(o) {
+      const ok = (v, n) => Number.isInteger(v) && v >= 0 && v <= n, r = (n) => Math.floor(this.random() * n);
+      return { f: o && ok(o.f, RULES.flavors - 1) ? o.f : r(RULES.flavors), e: o && ok(o.e, RULES.labels) ? o.e : 0 };
+    }
+    setLook(id, look) {
+      const p = this.player(id);
+      if (!p || (this.phase !== 'lobby' && this.phase !== 'over')) return { error: 'Change your can between games.' };
+      p.look = this.look(look); this.bump();
+      return { ok: true };
+    }
     addBots(n) {
       for (let k = 0; k < n && this.players.length < RULES.maxPlayers; k++) {
         const free = BOTS.filter((b) => !this.players.some((p) => p.name === b));
-        this.addPlayer(free.length ? free[Math.floor(this.random() * free.length)] : 'Bot', { bot: true });
+        this.addPlayer(free.length ? free[Math.floor(this.random() * free.length)] : 'Bot', { bot: true, look: { e: Math.floor(this.random() * (RULES.labels + 1)) } });
       }
     }
     removeBots() { if (this.phase === 'lobby') { this.players = this.players.filter((p) => !p.bot); this.bump(); } }
@@ -182,7 +236,7 @@
         if (list.length < size) list = list.concat(this.sample(this.cat.list.filter((w) => !list.includes(w)), size - list.length));
         this.shortlist = list;
       }
-      for (const p of this.players) { p.answer = null; p.pick = null; p.lockedAt = 0; }
+      for (const p of this.players) { p.answer = null; p.pick = null; p.lockedAt = 0; p.hints = 0; p.typed = null; }
       for (const p of live) if (p.bot) p.botAt = this.now() + this.duration * (0.15 + this.random() * 0.65);
       this.bump();
     }
@@ -192,12 +246,17 @@
       if (this.phase !== 'answer' || !p || !p.alive) return { error: 'You can’t answer right now.' };
       if (p.answer) return { error: 'You’re already locked in.' };
       if (this.now() > this.endsAt + 400) return { error: 'Too late, time ran out.' };
-      const w = check(this.cat, text);
-      if (!w) return { error: 'That one isn’t on the list. Try another.' };
+      const r = judge(this.cat, text), w = r.word, Up = (x) => x[0].toUpperCase() + x.slice(1);
+      if (!w) {
+        const open = (r.maybe || []).filter((x) => (this.shortlist ? this.shortlist.includes(x) : !this.used.has(x)));
+        if (r.maybe && !open.length && !this.shortlist) return { error: r.kind ? `That counts as ${r.maybe[0]}, which is already burned.` : `If you mean ${r.maybe[0]}, it’s already burned.` };
+        if (open.length && p.hints < RULES.hints) { p.hints++; return { error: r.kind ? 'Breeds all count as one animal. Use this?' : 'Did you mean this?', maybe: open }; }
+        return { error: r.near || r.maybe ? 'So close. Check your spelling.' : 'That one isn’t on the list. Try another.' };
+      }
       if (this.shortlist) { if (!this.shortlist.includes(w)) return { error: 'Pick from the words on the board.' }; }
-      else if (this.used.has(w)) return { error: `${w[0].toUpperCase() + w.slice(1)} is already burned.` };
-      this.lock(p, w);
-      return { ok: true, word: w };
+      else if (this.used.has(w)) return { error: `${Up(w)} is already burned.` };
+      this.lock(p, w); p.typed = r.fixed ? String(text).trim().slice(0, 40) : null;
+      return { ok: true, word: w, typed: p.typed };
     }
     lock(p, w) { p.answer = w; p.lockedAt = this.now(); this.lockVersion++; }
 
@@ -302,12 +361,12 @@
         code: this.code, phase: this.phase, round: this.round, hostId: this.hostId, you: id,
         category: { id: this.cat.id, name: this.cat.name },
         endsIn: Math.max(0, this.endsAt - this.now()), duration: this.duration,
-        players: this.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, alive: p.alive, playing: p.playing, on: p.connected, outRound: p.outRound, wins: p.wins })),
+        players: this.players.map((p) => ({ id: p.id, name: p.name, bot: p.bot, alive: p.alive, playing: p.playing, on: p.connected, outRound: p.outRound, wins: p.wins, look: p.look })),
         locked: this.lockedIds(), burned: this.burned, shortlist: this.shortlist,
         duel: this.phase === 'duel' ? this.duel : null, last: live ? null : this.last,
         winners: this.phase === 'over' || this.phase === 'reveal' ? this.winners : [],
         deadliest: this.phase === 'over' ? Object.entries(this.kills).sort((x, y) => y[1] - x[1])[0] || null : null,
-        me: me ? { alive: me.alive, playing: me.playing, answer: me.answer, pick: me.pick, out: me.out, outRound: me.outRound, rounds: me.rounds } : null,
+        me: me ? { alive: me.alive, playing: me.playing, answer: me.answer, typed: me.typed, pick: me.pick, out: me.out, outRound: me.outRound, rounds: me.rounds } : null,
       };
     }
     lockedIds() {
@@ -317,7 +376,7 @@
     }
   }
 
-  const api = { Room, RULES, check, category, dailyCategory, categories: cats.map((c) => ({ id: c.id, name: c.name, size: c.list.length })) };
+  const api = { Room, RULES, check, judge, category, dailyCategory, categories: cats.map((c) => ({ id: c.id, name: c.name, size: c.list.length })) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Jinx = api;
 })(typeof self !== 'undefined' ? self : this);

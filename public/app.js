@@ -19,7 +19,24 @@
   let link = null;     // the current game connection
   let view = null, deadline = 0, shape = '', message = '', pick = {}, startsAt = 0, kickId = 0;
 
-  const dot = (p, out) => `<span class="tin" style="--k:${Art.ink(p.id)}">${out ? tin(Art.crushed(p.id)) : `${tin(Art.can(p.id))}<i>${esc(((p.name.match(/[\p{L}\p{N}]/u) || [...p.name])[0]).toUpperCase())}</i>`}</span>`;
+  const initial = (name) => (((name || '').match(/[\p{L}\p{N}]/u) || ['?'])[0]).toUpperCase();
+  const can = (look, name) => `<span class="tin" style="--k:${Art.ink(look.f)}">${look.e ? tin(Art.mine(look.f, Art.emblems[look.e - 1])) : `${tin(Art.can(look.f))}<i>${esc(initial(name))}</i>`}</span>`;
+  const dot = (p, out) => (out ? `<span class="tin">${tin(Art.crushed(p.look.f))}</span>` : can(p.look, p.name));
+
+  // Your own can, remembered on this browser
+  let look = { f: Math.floor(Math.random() * 4), e: 0 }, making = false;
+  try { const l = JSON.parse(store.get('look')); if (l && l.f >= 0 && l.f < 4 && l.e >= 0 && l.e <= Art.emblems.length) look = { f: l.f | 0, e: l.e | 0 }; } catch { /* start fresh */ }
+  const canName = () => (view ? nameOf2(view.you) : $('name') ? $('name').value : store.get('name')) || '';
+  const nameOf2 = (id) => (view.players.find((p) => p.id === id) || {}).name;
+  function maker(name) {
+    if (!making) return `<div class="mycan">${can(look, name)}<div><button class="alt" data-do="make">Design your can</button></div></div>`;
+    const pickBtn = (kind, v, on, label) => `<button type="button" data-${kind}="${v}" aria-pressed="${on}" aria-label="${label}">${can(kind === 'flavor' ? { f: v, e: look.e } : { f: look.f, e: v }, name)}</button>`;
+    return `<div class="maker inset"><div class="big">${can(look, name)}</div>
+      <h3>Flavor</h3><div class="picks four">${Art.flavors.map((n, f) => pickBtn('flavor', f, f === look.f, n)).join('')}</div>
+      <h3>Label</h3><div class="picks">${['Your initial', ...Art.emblems].map((n, e) => pickBtn('label', e, e === look.e, n)).join('')}</div>
+      <button data-do="made">Done</button></div>`;
+  }
+  const redoMaker = () => { const m = $('maker'); if (m) m.innerHTML = maker(canName()); };
 
   // A random label for this browser, so a removed player can't walk straight back in.
   let device = store.get('device');
@@ -41,7 +58,7 @@
   // ---- Connections ----
   function practice(name) {
     const room = new J.Room({ category: online && online.today || J.dailyCategory(new Date().toDateString()) });
-    const me = room.addPlayer(name).id;
+    const me = room.addPlayer(name, { look }).id;
     room.addBots(7); room.start();
     let v = 0, l = 0;
     const push = () => {
@@ -54,7 +71,7 @@
       async act(m) {
         const out = m.type === 'answer' ? room.submit(me, m.text) : m.type === 'duel' ? room.duelPick(me, m.hide, m.guess)
           : m.type === 'category' ? room.setCategory(m.id) : m.type === 'bots' ? room.addBots(m.n) : m.type === 'nobots' ? room.removeBots()
-          : m.type === 'kick' ? room.kick(m.id) : m.type === 'start' ? room.start() : m.type === 'again' ? room.toLobby() : null;
+          : m.type === 'look' ? room.setLook(me, m.look) : m.type === 'kick' ? room.kick(m.id) : m.type === 'start' ? room.start() : m.type === 'again' ? room.toLobby() : null;
         return out || { ok: true };
       },
       close() { clearInterval(timer); },
@@ -109,6 +126,7 @@
       <div class="inset shelves" aria-hidden="true">${shelf(0)}${shelf(6)}</div>
       <section class="inset panel">
         <div><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="nickname" value="${esc(name)}"></div>
+        <div id="maker">${maker(name)}</div>
         <p class="err" role="alert" id="err">${esc(why)}</p>
         <button data-do="create" ${online ? '' : 'hidden'}>Start a room</button>
         <div id="friends" ${online ? '' : 'hidden'}><form class="row" id="joinform" style="flex-wrap:nowrap;gap:4px"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(code)}"><button class="alt">Join</button></form></div>
@@ -129,7 +147,7 @@
     store.set('name', n); return n;
   }
   async function seat(path, data) {
-    const r = await post(path, { ...data, device });
+    const r = await post(path, { ...data, device, look });
     if (r.error) { if ($('err')) $('err').textContent = r.error; return; }
     if (r.code !== 'NIGHT') history.replaceState(null, '', '#' + r.code);
     enter(remote(r.code, r.token));
@@ -168,6 +186,7 @@
         : `<p>Friends join with this code</p><p class="code">${esc(view.code)}</p><button class="alt" data-do="invite" style="justify-self:start">Copy invite link</button>`;
     return `<section class="card">${top}</section>
     <section class="card"><h3>${plural(view.players.length, 'player')}</h3>${caps(view.players)}${kickBar()}
+      <div id="maker">${maker(nameOf2(view.you))}</div>
       ${isHost() && !view.nightly ? `<div class="row"><button class="alt" data-do="bots">Add 3 bots</button>${view.players.some((p) => p.bot) ? '<button class="link" data-do="nobots">Remove bots</button>' : ''}</div>` : ''}</section>
     ${view.nightly ? '' : isHost() ? `<section class="card"><h3>Category</h3><div class="tiles">${J.categories.map((c) => `<button data-cat="${c.id}" aria-pressed="${c.id === view.category.id}">${catCan(c.id)}${c.name}</button>`).join('')}</div>
       <button data-do="start" ${need > 0 ? 'disabled' : ''}>${need > 0 ? `Need ${need} more to start` : 'Start game'}</button><p class="err" role="alert" id="err">${esc(message)}</p></section>`
@@ -178,7 +197,7 @@
     const me = view.me || {}, left = view.players.filter((p) => p.alive).length;
     let body;
     if (!me.alive) body = `<p>${me.playing ? 'You’re out. Watch who goes next.' : 'You joined mid game. You’re in for the next one.'}</p>`;
-    else if (me.answer) body = `<p class="said cap1">${esc(me.answer)}</p><p class="mute">Locked in. Hope nobody else thought of it.</p>`;
+    else if (me.answer) body = `<p class="said cap1">${esc(me.answer)}</p><p class="mute">${me.typed ? `We read “${esc(me.typed)}” as ${esc(me.answer)}. ` : ''}Locked in. Hope nobody else thought of it.</p>`;
     else if (view.shortlist) body = `<p><b>Closing time.</b> Everyone picks from these words.</p><div class="chips">${view.shortlist.map((w) => `<button data-word="${esc(w)}">${esc(w)}</button>`).join('')}</div><p class="err" role="alert" id="err"></p>`;
     else body = `<form id="ansform" class="row" style="flex-wrap:nowrap"><input id="ans" aria-label="Your answer" placeholder="Type one" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Lock in</button></form><p class="err" role="alert" id="err"></p>`;
     return `<section class="card">${timed(`Round ${view.round}`, esc(view.category.name))}${body}</section>
@@ -205,7 +224,7 @@
   }
   function reveal() {
     const l = view.last, [head, line] = verdict();
-    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.slice(0, 4).map((id) => tin(view.players.find((p) => p.id === id).alive ? Art.can(id) : Art.crushed(id))).join('')}</span>`;
+    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.slice(0, 4).map((id) => ((p) => (p.alive ? tin(p.look.e ? Art.mine(p.look.f, Art.emblems[p.look.e - 1]) : Art.can(p.look.f)) : tin(Art.crushed(p.look.f))))(view.players.find((p) => p.id === id))).join('')}</span>`;
     const item = (ids, title, text, boom) => `<li ${boom ? 'class="boom"' : ''}>${who(ids)}<span class="txt"><strong class="cap1">${title}</strong><span class="mute">${text}</span></span></li>`;
     let rows;
     if (l.kind === 'duel') rows = l.picks.map((p) => item([p.id], esc(nameOf(p.id)), `Hid behind ${esc(p.hide)} and ${p.guess ? `guessed ${esc(p.guess)}` : 'didn’t guess'}`)).join('');
@@ -230,7 +249,7 @@
   function over() {
     const r = result(), me = view.me || {};
     const champ = view.players.find((p) => p.id === view.winners[0]);
-    return `<section class="card"><div class="head">${tin(Art.can(champ.id))}<div><h2>${r.won ? (view.winners.length > 1 ? 'It’s a tie' : 'You win') : `${esc(list(view.winners))} ${view.winners.length > 1 ? 'tie' : 'wins'}`}</h2>
+    return `<section class="card"><div class="head">${can(champ.look, champ.name)}<div><h2>${r.won ? (view.winners.length > 1 ? 'It’s a tie' : 'You win') : `${esc(list(view.winners))} ${view.winners.length > 1 ? 'tie' : 'wins'}`}</h2>
       ${me.playing ? `<p>${r.won ? `You outlasted ${plural(r.all.length - view.winners.length, 'player')}.` : `You placed ${r.place} of ${r.all.length}${me.out && me.out.word ? `, jinxed by ${esc(list(me.out.by))} on ${esc(me.out.word)}` : ''}.`}</p>` : ''}</div></div>
       ${view.deadliest ? `<p><b class="cap1">${esc(view.deadliest[0])}</b> was the deadliest word. It crushed ${view.deadliest[1]}.</p>` : ''}
       <div class="row">${isHost() ? '<button class="grow" data-do="again">Play again</button>' : ''}${me.playing ? '<button class="alt grow" data-do="share">Copy my result</button>' : ''}</div>
@@ -280,8 +299,11 @@
   async function send(m) {
     const l = link, r = await l.act(m);
     if (link !== l) return;
-    if (r.error) { message = r.error; if ($('err')) $('err').textContent = r.error; const a = $('ans'); if (a) { a.select(); a.focus(); } }
-    else if (m.type === 'answer' && view && view.phase === 'answer') { view.me.answer = r.word; show({ ...view, locked: view.locked.concat(view.you), endsIn: deadline - performance.now(), startsIn: startsAt - performance.now() }); }
+    if (r.maybe && $('err')) {
+      $('err').innerHTML = `<span class="fix">${esc(r.error)} ${r.maybe.map((w) => `<button type="button" data-word="${esc(w)}">${esc(w)}</button>`).join('')}</span>`;
+      const a = $('ans'); if (a) a.focus();
+    } else if (r.error) { message = r.error; if ($('err')) $('err').textContent = r.error; const a = $('ans'); if (a) { a.select(); a.focus(); } }
+    else if (m.type === 'answer' && view && view.phase === 'answer') { view.me.answer = r.word; view.me.typed = r.typed; show({ ...view, locked: view.locked.concat(view.you), endsIn: deadline - performance.now(), startsIn: startsAt - performance.now() }); }
     else if (m.type === 'duel' && view && view.phase === 'duel') { view.me.pick = { hide: m.hide, guess: m.guess }; show({ ...view, endsIn: deadline - performance.now() }); }
   }
   async function copy(text, done) {
@@ -294,6 +316,16 @@
   app.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
+    if (d.flavor || d.label || d.do === 'make' || d.do === 'made') {
+      if (d.flavor) look = { ...look, f: +d.flavor };
+      if (d.label) look = { ...look, e: +d.label };
+      if (d.do) making = d.do === 'make';
+      store.set('look', JSON.stringify(look));
+      const key = d.flavor ? `[data-flavor="${d.flavor}"]` : d.label ? `[data-label="${d.label}"]` : '#maker button';
+      redoMaker(); const next = app.querySelector(key); if (next) next.focus({ preventScroll: !d.do });
+      if (view && !d.do) send({ type: 'look', look });
+      return;
+    }
     if (d.cat) return send({ type: 'category', id: d.cat });
     if (d.word) return send({ type: 'answer', text: d.word });
     if (d.hide || d.guess) { const k = d.hide ? 'hide' : 'guess'; pick[k] = d[k]; for (const x of app.querySelectorAll(`[data-${k}]`)) x.setAttribute('aria-pressed', x === b); app.querySelector('[data-do=duel]').disabled = !(pick.hide && pick.guess); return; }
@@ -309,6 +341,7 @@
     if (d.do === 'invite') { if (await copy(`${site()}#${view.code}`, 'Invite link copied.')) b.textContent = 'Copied'; }
     if (d.do === 'share') copy(result().text + (link.local ? '' : '\n' + site()), 'Copied. Paste it in the group chat.');
   });
+  app.addEventListener('input', (e) => { if (e.target.id === 'name' && !look.e) for (const i of app.querySelectorAll('#maker i')) i.textContent = initial(e.target.value); });
   app.addEventListener('submit', (e) => {
     e.preventDefault();
     if (e.target.id === 'ansform') { const t = $('ans').value.trim(); if (t) send({ type: 'answer', text: t }); }

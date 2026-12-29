@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { Room, check, category, categories, RULES } = require('./public/engine.js');
+const { Room, judge, check, category, categories, RULES } = require('./public/engine.js');
 const f = category('fruits');
 const eq = (t, w, c = f) => assert.strictEqual(check(c, t), w, `${t} -> ${check(c, t)}`);
 eq('Mangoes', 'mango'); eq('PEACHES', 'peach'); eq('strawberries', 'strawberry'); eq('bananna', 'banana');
@@ -7,9 +7,21 @@ eq('dragonfruit', 'dragon fruit'); eq('açaí', 'acai'); eq('hammer', null); eq(
 eq('USA', 'united states', category('countries')); eq("Côte d'Ivoire", 'ivory coast', category('countries'));
 eq('St. Lucia', 'saint lucia', category('countries')); eq('Nigeria', 'nigeria', category('countries')); eq('Niger', 'niger', category('countries'));
 eq('wolves', 'wolf', category('animals')); eq('mice', 'mouse', category('animals'));
+// Spelling: small slips on familiar words are fixed, bigger ones are asked about
+const says = (c, t) => { const r = judge(category(c), t); return r.word ? (r.fixed ? 'fixed ' : 'is ') + r.word : r.maybe ? 'maybe ' + r.maybe.join() : r.near ? 'near' : 'no'; };
+for (const [c, t, want] of [['fruits', 'strawbery', 'fixed strawberry'], ['fruits', 'pinapple', 'fixed pineapple'], ['fruits', 'mangosteen', 'is mangosteen'], ['fruits', 'watermellon', 'fixed watermelon'], ['fruits', 'granny smith', 'is green apple'],
+  ['animals', 'jiraffe', 'fixed giraffe'], ['animals', 'elefant', 'fixed elephant'], ['animals', 'golden retriever', 'maybe dog'], ['animals', 'poodles', 'maybe dog'], ['animals', 'tyranosaurus rex', 'maybe tyrannosaurus rex'], ['animals', 'cocatiel', 'maybe cockatiel'],
+  ['countries', 'Phillipines', 'fixed philippines'], ['countries', 'Kyrgystan', 'fixed kyrgyzstan'], ['countries', 'Scotland', 'is scotland'], ['countries', 'England', 'is england'], ['states', 'NJ', 'is new jersey'], ['states', 'massachusets', 'fixed massachusetts'], ['states', 'missisipi', 'fixed mississippi'],
+  ['vegetables', 'brocolli', 'fixed broccoli'], ['instruments', 'zylophone', 'fixed xylophone'], ['colors', 'turqoise', 'fixed turquoise'], ['drinks', 'cappucino', 'fixed cappuccino'], ['drinks', 'OJ', 'is orange juice'], ['kitchen', 'refridgerator', 'is fridge'], ['jobs', 'fire fighter', 'is firefighter'], ['jobs', 'nuerosurgeon', 'maybe neurosurgeon'],
+  ['fruits', 'asdfgh', 'no'], ['fruits', 'xx', 'no']]) assert.strictEqual(says(c, t), want, `${c} ${t} -> ${says(c, t)}`);
+// Gibberish must rarely be handed an answer, and never a rare one without asking
+{ let hit = 0, rare = 0, asked = 0; const N = 6000, C = 'bcdfghjklmnprstvw', V = 'aeiou', R = (s) => s[Math.floor(Math.random() * s.length)];
+  for (let i = 0; i < N; i++) { const c = category(categories[i % categories.length].id); let w = ''; for (let k = 0; k < 2 + i % 3; k++) w += R(C) + R(V); if (i % 2) w += R(C);
+    const r = judge(c, w); if (r.fixed) { hit++; if (c.extra.has(r.word)) rare++; } else if (r.maybe && !r.word) asked++; }
+  assert.strictEqual(rare, 0); assert(hit / N < 0.02, `gibberish fixed ${hit / N}`); console.log(`gibberish: ${(hit / N * 100).toFixed(1)}% corrected, ${(asked / N * 100).toFixed(1)}% asked`); }
 // Every listed word must resolve to itself, or a player could be judged wrong.
 for (const c of categories) { const k = category(c.id); assert.strictEqual(new Set(k.list).size, k.list.length, c.id + ' has a repeat');
-  for (const w of k.list) assert.strictEqual(check(k, w), w, `${c.id}: ${w} -> ${check(k, w)}`); }
+  for (const w of [...k.list, ...k.extra]) assert.strictEqual(check(k, w), w, `${c.id}: ${w} -> ${check(k, w)}`); }
 
 const game = (n) => { let t = 0; const r = new Room({ now: () => t }); const p = []; for (let i = 0; i < n; i++) p.push(r.addPlayer('P' + i)); r.start(); return { r, p, go: (ms) => { t += ms; r.tick(); } }; };
 { // Match knocks both out, unique survives and wins

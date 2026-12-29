@@ -36,3 +36,9 @@ Vercel and Netlify functions will not work, since the server has to stay running
 
 - Fonts are Jersey 15 and IBM Plex Mono (SIL Open Font License)
 - Name filtering uses obscenity (MIT)
+
+## Words and spelling
+
+`public/words.js` holds the familiar answers that bots, short lists and showdowns use. `public/more.js` holds thousands of extra answers players can use. It is generated, so edit `tools/build-more.js` and run it against a copy of [dariusk/corpora](https://github.com/dariusk/corpora) (CC0): `node tools/build-more.js path/to/corpora/data`.
+
+Small slips on familiar words are corrected. Anything less certain is offered as a button. Rare words are never filled in without asking, so gibberish can't win a round.
