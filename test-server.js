@@ -15,6 +15,7 @@ server.listen(0, async () => {
   try {
     assert((await post('join', { code: 'ZZZZ', name: 'x' })).error);
     assert.strictEqual((await fetch(base + '/../server.js')).status, 404); assert.strictEqual((await fetch(base + '/%2e%2e/server.js')).status, 404);
+    assert(/different name/.test((await post('room', { name: 'f.u.c.k' })).error)); assert(/different name/.test((await post('join', { code: 'NIGHT', name: 'nazi' })).error)); assert((await post('join', { code: 'NIGHT', name: 'Harshit' })).token);
     const N = 100, host = await post('room', { name: 'Host' }), seats = [host];
     const tj = Date.now();
     for (let i = 1; i < N; i++) seats.push(await post('join', { code: host.code, name: 'Sam' }));

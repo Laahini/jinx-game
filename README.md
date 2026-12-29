@@ -4,9 +4,10 @@ Say the same thing as anyone else and you are both out. Last one left wins.
 
 ## Run it
 
+    npm install
     npm start
 
-Then open http://localhost:3000. It needs Node 18 or newer and nothing else to install.
+Then open http://localhost:3000. It needs Node 18 or newer.
 Run `npm test` to check the rules and play a full match with 100 connected players.
 
 ## Put it online
@@ -27,4 +28,5 @@ Vercel and Netlify functions will not work, since the server has to stay running
 - `public/engine.js` has all the rules, including the timers at the top
 - `public/words.js` has the categories and accepted answers
 - `public/app.js` and `public/index.html` are the screens
+- `names.js` blocks offensive names, with a list of real names it should let through
 - `server.js` runs the rooms and the nightly game

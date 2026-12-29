@@ -1,10 +1,11 @@
-// Jinx game server. No dependencies, so "node server.js" is all it needs.
+// Jinx game server. Run "npm install" once, then "npm start".
 // Rooms live in memory: run ONE instance, and a restart ends open games.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Room, category, dailyCategory } = require('./public/engine.js');
+const { nameOk } = require('./names.js');
 
 const PORT = process.env.PORT || 3000;
 const ZONE = process.env.NIGHTLY_ZONE || 'America/New_York';
@@ -170,6 +171,7 @@ const server = http.createServer(async (req, res) => {
       if (!m) return reply(res, 400, { error: 'Bad request.' });
       if (p === '/api/room' || p === '/api/join') {
         if (limited(req)) return reply(res, 429, { error: 'Too many tries. Wait a minute.' });
+        if (!nameOk(m.name)) return reply(res, 200, { error: 'Please pick a different name.' });
         if (p === '/api/room') {
           if (rooms.size >= MAX_ROOMS) return reply(res, 503, { error: 'Every room is taken right now. Try again soon.' });
           return reply(res, 200, sit(open(newCode(), { category: dailyCategory(dateKey(Date.now())) }), m.name));
