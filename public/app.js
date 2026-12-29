@@ -9,17 +9,17 @@
     get(k, s = 'localStorage') { try { return self[s].getItem('jinx.' + k); } catch { return null; } },
     set(k, v, s = 'localStorage') { try { v == null ? self[s].removeItem('jinx.' + k) : self[s].setItem('jinx.' + k, v); } catch { /* storage is off */ } },
   };
-  // One color per category. All are light enough for dark text.
-  const HUE = { fruits: '#ff8a70', animals: '#6ccb93', countries: '#7fb2ff', states: '#ff9c9c', vegetables: '#b5d45a', sports: '#ffb454', jobs: '#b3a1ff', drinks: '#6fd6d0', kitchen: '#ffd15c', body: '#ffa3c7', colors: '#d99bf0', instruments: '#93a8ff' };
-  const COLORS = ['#ff8a70', '#7fb2ff', '#ffd15c', '#b3a1ff', '#6ccb93', '#ffa3c7', '#6fd6d0', '#ffb454'];
+  const Art = self.JinxArt;
+  const tin = (src) => `<img src="${src}" alt="">`;
+  const flavor = Object.fromEntries(J.categories.map((c, i) => [c.id, i + (i >> 2)])); // so neighbors on a shelf differ
+  const catCan = (id) => tin(Art.can(flavor[id], id));
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
   let online = null;   // facts from the server, or false when there is none
   let link = null;     // the current game connection
   let view = null, deadline = 0, shape = '', message = '', pick = {}, startsAt = 0, kickId = 0;
 
-  const dot = (p) => `<span class="dot" style="--p:${COLORS[p.id % COLORS.length]}">${esc(((p.name.match(/[\p{L}\p{N}]/u) || [...p.name])[0]).toUpperCase())}</span>`;
-  const mark = '<svg viewBox="0 0 34 22" aria-hidden="true" style="isolation:isolate"><circle cx="11" cy="11" r="11" fill="#ff6a4d"/><circle cx="23" cy="11" r="11" fill="#6b5bff" style="mix-blend-mode:multiply"/></svg>';
+  const dot = (p, out) => `<span class="tin" style="--k:${Art.ink(p.id)}">${out ? tin(Art.crushed(p.id)) : `${tin(Art.can(p.id))}<i>${esc(((p.name.match(/[\p{L}\p{N}]/u) || [...p.name])[0]).toUpperCase())}</i>`}</span>`;
 
   // A random label for this browser, so a removed player can't walk straight back in.
   let device = store.get('device');
@@ -27,9 +27,16 @@
 
   // ---- Motion ----
   const still = matchMedia('(prefers-reduced-motion:reduce)');
-  const ease = 'cubic-bezier(.2,.8,.2,1)';
-  const move = (el, frames, ms, o = {}) => el && !still.matches && el.animate && el.animate(frames, { duration: ms, easing: ease, ...o });
-  const hue = (id) => document.documentElement.style.setProperty('--c', HUE[id] || HUE.fruits);
+  const move = (el, frames, ms, o = {}) => el && !still.matches && el.animate && el.animate(frames, { duration: ms, ...o });
+  const liquid = $('liquid');
+  let pour = null;
+  function level(from, to, ms, easing = 'ease-out') { // how full the screen is, in percent
+    if (pour) pour.cancel();
+    const at = (n) => `translateY(${100 - n}%)`;
+    liquid.style.transform = at(to);
+    if (!still.matches && liquid.animate) pour = liquid.animate([{ transform: at(from) }, { transform: at(to) }], { duration: ms, easing });
+  }
+  liquid.innerHTML = Array.from({ length: 12 }, (_, i) => `<s class="bub" style="left:${(i * 37 + 5) % 97}%;width:${8 + i % 3 * 4}px;height:${8 + i % 3 * 4}px;animation-duration:${8 + i * 3 % 9}s;animation-delay:-${i * 1.9}s"></s>`).join('');
 
   // ---- Connections ----
   function practice(name) {
@@ -94,29 +101,25 @@
   // ---- Home ----
   function home(why = '', code = '') {
     const name = store.get('name') || '';
+    level(16, 16, 1);
     app.className = 'home';
-    app.innerHTML = `<div class="bar">${mark}<span>Jinx</span></div>
-    <header class="hero">
-      <svg class="venn" viewBox="0 0 640 340" role="img" aria-label="Two people both say mango, and the overlap is a jinx"><circle cx="210" cy="170" r="165" fill="#ff6a4d"/><circle cx="430" cy="170" r="165" fill="#6b5bff"/><text x="152" y="181" fill="#17131f">mango</text><text x="490" y="181" fill="#fff">mango</text><text x="320" y="181" fill="#fff" class="hit">jinx</text></svg>
-      <h1>Say the same thing and you’re both out.</h1></header>
-    <section>
-      <div><label for="name"><b>Your name</b></label><input id="name" maxlength="16" autocomplete="nickname" value="${esc(name)}" style="margin-top:8px"></div>
-      <p class="err" role="alert" id="err">${esc(why)}</p>
-      <div class="row" id="friends" ${online ? '' : 'hidden'}>
-        <button class="grow" data-do="create">Start a room</button>
-        <form class="row grow" id="joinform" style="flex-wrap:nowrap"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(code)}"><button class="alt">Join</button></form>
-      </div>
-      <button class="alt" data-do="practice">Play against bots</button>
-      <p class="small mute" id="offline" ${online === false ? '' : 'hidden'}>This copy is for practice. Rooms with friends are on the live site.</p>
-    </section>
-    <section class="night" ${online ? '' : 'hidden'}><div class="row"><div class="grow"><h3>Tonight’s big game</h3><p class="mute" id="nightline"></p></div><button class="alt" data-do="night">Join the lobby</button></div></section>
-    <ul class="how">
-      <li><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="18" fill="#ff6a4d"/></svg><h3>Think of one</h3><p class="mute">Everyone gets one category and types an answer in secret.</p></li>
-      <li><svg viewBox="0 0 54 36"><circle cx="18" cy="18" r="18" fill="#ff6a4d"/><circle cx="36" cy="18" r="18" fill="#6b5bff" style="mix-blend-mode:multiply"/></svg><h3>Match and you’re out</h3><p class="mute">If anyone else said it too, you all go down together.</p></li>
-      <li><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="none" stroke="#b9b3c6" stroke-width="2"/><path d="M6 30 30 6" stroke="#b9b3c6" stroke-width="2"/></svg><h3>Words burn</h3><p class="mute">Every word played is gone for good. The easy ones go first.</p></li></ul>`;
-    const [a, b] = app.querySelectorAll('.venn circle');
-    move(a, [{ transform: 'translateX(-70px)' }, { transform: 'none' }], 900); move(b, [{ transform: 'translateX(70px)' }, { transform: 'none' }], 900);
-    move(app.querySelector('.hit'), [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], 1200);
+    const shelf = (from) => `<div class="shelf">${J.categories.slice(from, from + 6).map((c, i) => (from ? i === 4 : i === 1) ? `<img class="same" src="${Art.can(0, 'fruits')}" alt="">` : catCan(c.id === 'fruits' ? 'colors' : c.id)).join('')}</div>`;
+    app.innerHTML = `<div class="machine">
+      <header class="inset sign"><h1>Jinx</h1><p>Say the same thing as anyone else and you’re both out.</p></header>
+      <div class="inset shelves" aria-hidden="true">${shelf(0)}${shelf(6)}</div>
+      <section class="inset panel">
+        <div><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="nickname" value="${esc(name)}"></div>
+        <p class="err" role="alert" id="err">${esc(why)}</p>
+        <button data-do="create" ${online ? '' : 'hidden'}>Start a room</button>
+        <div id="friends" ${online ? '' : 'hidden'}><form class="row" id="joinform" style="flex-wrap:nowrap;gap:4px"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(code)}"><button class="alt">Join</button></form></div>
+        <button class="${online ? 'alt' : ''}" data-do="practice">Play against bots</button>
+        <p class="mute" id="offline" ${online === false ? '' : 'hidden'}>This copy is for practice. Rooms with friends are on the live site.</p>
+      </section></div>
+    <section class="card" ${online ? '' : 'hidden'}><div class="row"><div class="grow"><h3>Tonight’s big game</h3><p class="mute" id="nightline"></p></div><button class="alt" data-do="night">Join the lobby</button></div></section>
+    <section class="card"><ul class="how">
+      <li><div>${tin(Art.can(1))}</div><h3>Think of one</h3><p class="mute">Everyone gets one category and types an answer in secret.</p></li>
+      <li><div>${tin(Art.crushed(0))}${tin(Art.crushed(0))}</div><h3>Match and get crushed</h3><p class="mute">If anyone else said it too, you all go down together.</p></li>
+      <li><div>${tin(Art.can(3))}</div><h3>Last can wins</h3><p class="mute">Every word played is gone for good, so it keeps getting harder.</p></li></ul></section>`;
     if (code && !name) $('name').focus();
     clock();
   }
@@ -146,30 +149,31 @@
     const all = me.concat(rest.sort((a, b) => b.alive - a.alive));
     const live = view.phase === 'answer' || view.phase === 'duel';
     return `<ul class="caps ${players.length > 14 ? 'crowd' : ''} ${live ? 'live' : ''}">${all.map((p) => {
-      const face = `${dot(p)}<span class="nm">${p.id === view.you ? 'You' : esc(p.name)}</span>`;
-      return `<li data-p="${p.id}" class="${view.phase !== 'lobby' && p.playing && !p.alive ? 'out' : ''} ${lockedIds.includes(p.id) ? 'in' : ''}" title="${esc(p.name)}">${canKick(p) ? `<button class="capbtn" data-kick="${p.id}" aria-label="Remove ${esc(p.name)}">${face}</button>` : face}</li>`;
+      const out = view.phase !== 'lobby' && p.playing && !p.alive;
+      const face = `${dot(p, out)}<span class="nm">${p.id === view.you ? 'You' : esc(p.name)}</span>`;
+      return `<li data-p="${p.id}" class="${out ? 'out' : ''} ${lockedIds.includes(p.id) ? 'in' : ''}" title="${esc(p.name)}">${canKick(p) ? `<button class="capbtn" data-kick="${p.id}" aria-label="Remove ${esc(p.name)}">${face}</button>` : face}</li>`;
     }).join('')}</ul>`;
   }
   function burnt() {
     if (!view.burned.length) return '';
-    return `<section><h3>Burned words</h3><ul class="burn">${view.burned.slice().reverse().map((b) => `<li><s>${esc(b.word)}</s>${b.n > 1 ? `<b>${b.n}</b>` : ''}</li>`).join('')}</ul></section>`;
+    return `<section class="card"><h3>Burned words</h3><ul class="burn">${view.burned.slice().reverse().map((b) => `<li><s>${esc(b.word)}</s>${b.n > 1 ? `<b>${b.n}</b>` : ''}</li>`).join('')}</ul></section>`;
   }
-  const bar = () => `<div class="bar">${mark}<span>${view.nightly ? 'Tonight’s big game' : link.local ? 'Practice' : 'Room ' + esc(view.code)}</span><button class="link" data-do="leave">Leave</button></div>`;
+  const bar = () => `<div class="bar"><span>${view.nightly ? 'Tonight’s big game' : link.local ? 'Practice' : 'Room ' + esc(view.code)}</span><button class="link" data-do="leave">Leave</button></div>`;
   const isHost = () => view.hostId === view.you;
 
   function lobby() {
     const need = J.RULES.minPlayers - view.players.length;
-    const top = view.nightly ? `<p>${esc(view.category.name)}</p><h2>Starts in <span id="count"></span></h2><p>Keep this page open and it starts by itself.</p>`
-      : link.local ? `<p>Next up</p><h2>${esc(view.category.name)}</h2>`
-        : `<p>Friends join with this code</p><p class="code">${esc(view.code)}</p><button class="alt" data-do="invite" style="justify-self:start;margin-top:8px">Copy invite link</button>`;
-    return `<div class="block">${top}</div>
-    <section><h3>${plural(view.players.length, 'player')}</h3>${caps(view.players)}${kickBar()}
+    const top = view.nightly ? `<div class="head">${catCan(view.category.id)}<div><p>${esc(view.category.name)}</p><h2>Starts in <span id="count"></span></h2></div></div><p class="mute">Keep this page open and it starts by itself.</p>`
+      : link.local ? `<div class="head">${catCan(view.category.id)}<div><p>Next up</p><h2>${esc(view.category.name)}</h2></div></div>`
+        : `<p>Friends join with this code</p><p class="code">${esc(view.code)}</p><button class="alt" data-do="invite" style="justify-self:start">Copy invite link</button>`;
+    return `<section class="card">${top}</section>
+    <section class="card"><h3>${plural(view.players.length, 'player')}</h3>${caps(view.players)}${kickBar()}
       ${isHost() && !view.nightly ? `<div class="row"><button class="alt" data-do="bots">Add 3 bots</button>${view.players.some((p) => p.bot) ? '<button class="link" data-do="nobots">Remove bots</button>' : ''}</div>` : ''}</section>
-    ${view.nightly ? '' : isHost() ? `<section><h3>Category</h3><div class="tiles">${J.categories.map((c) => `<button data-cat="${c.id}" style="--k:${HUE[c.id]}" aria-pressed="${c.id === view.category.id}">${c.name}</button>`).join('')}</div>
+    ${view.nightly ? '' : isHost() ? `<section class="card"><h3>Category</h3><div class="tiles">${J.categories.map((c) => `<button data-cat="${c.id}" aria-pressed="${c.id === view.category.id}">${catCan(c.id)}${c.name}</button>`).join('')}</div>
       <button data-do="start" ${need > 0 ? 'disabled' : ''}>${need > 0 ? `Need ${need} more to start` : 'Start game'}</button><p class="err" role="alert" id="err">${esc(message)}</p></section>`
-      : `<section><h3>Category</h3><p class="said">${esc(view.category.name)}</p><p class="mute">Waiting for ${esc(nameOf(view.hostId))} to start.</p></section>`}`;
+      : `<section class="card"><div class="head">${catCan(view.category.id)}<div><p>Category</p><h2>${esc(view.category.name)}</h2></div></div><p class="mute">Waiting for ${esc(nameOf(view.hostId))} to start.</p></section>`}`;
   }
-  const timed = (small, big) => `<div class="block timed"><div class="fill"></div><div class="top"><div><p>${small}</p><h2>${big}</h2></div><span class="num" id="clock"></span></div></div>`;
+  const timed = (small, big) => `<div class="head">${catCan(view.category.id)}<div><p>${small}</p><h2>${big}</h2></div><span class="num" id="clock"></span></div>`;
   function answer() {
     const me = view.me || {}, left = view.players.filter((p) => p.alive).length;
     let body;
@@ -177,16 +181,16 @@
     else if (me.answer) body = `<p class="said cap1">${esc(me.answer)}</p><p class="mute">Locked in. Hope nobody else thought of it.</p>`;
     else if (view.shortlist) body = `<p><b>Closing time.</b> Everyone picks from these words.</p><div class="chips">${view.shortlist.map((w) => `<button data-word="${esc(w)}">${esc(w)}</button>`).join('')}</div><p class="err" role="alert" id="err"></p>`;
     else body = `<form id="ansform" class="row" style="flex-wrap:nowrap"><input id="ans" aria-label="Your answer" placeholder="Type one" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Lock in</button></form><p class="err" role="alert" id="err"></p>`;
-    return `${timed(`Round ${view.round}`, esc(view.category.name))}<section>${body}</section>
-    <section><h3>${left} left <span id="lockline" class="mute" style="font-weight:400"></span></h3>${caps(view.players.filter((p) => p.playing), view.locked)}</section>${burnt()}`;
+    return `<section class="card">${timed(`Round ${view.round}`, esc(view.category.name))}${body}</section>
+    <section class="card"><h3>${left} left <span id="lockline" class="mute"></span></h3>${caps(view.players.filter((p) => p.playing), view.locked)}</section>${burnt()}`;
   }
   function duel() {
     const me = view.me || {}, two = view.players.filter((p) => p.alive), foe = two.find((p) => p.id !== view.you);
-    const set = (kind) => `<div class="chips">${view.duel.words.map((w) => `<button data-${kind}="${esc(w)}" aria-pressed="${pick[kind] === w}">${esc(w)}</button>`).join('')}</div>`;
+    const set = (kind) => `<div class="chips duo">${view.duel.words.map((w) => `<button data-${kind}="${esc(w)}" aria-pressed="${pick[kind] === w}">${esc(w)}</button>`).join('')}</div>`;
     const body = !me.alive ? `<p>${esc(two.map((p) => p.name).join(' and '))} each hide a word and guess the other’s.</p><p class="said cap1">${view.duel.words.map(esc).join(', ')}</p>`
       : me.pick ? `<p class="said cap1">Hiding ${esc(me.pick.hide)}</p><p class="mute">You guessed ${esc(foe.name)} is hiding ${esc(me.pick.guess)}.</p>`
         : `<h3>Hide behind one word</h3>${set('hide')}<h3>Guess where ${esc(foe.name)} is hiding</h3>${set('guess')}<button data-do="duel" ${pick.hide && pick.guess ? '' : 'disabled'}>Lock in</button><p class="err" role="alert" id="err"></p>`;
-    return `${timed(view.duel.n > 1 ? `Last two standing, try ${view.duel.n}` : 'Last two standing', 'Showdown')}<section>${body}</section><section>${caps(view.players.filter((p) => p.playing), view.locked)}</section>`;
+    return `<section class="card">${timed(view.duel.n > 1 ? `Last two, try ${view.duel.n}` : 'Last two', 'Showdown')}${body}</section><section class="card">${caps(view.players.filter((p) => p.playing), view.locked)}</section>`;
   }
   function verdict() { // headline and line for the person looking
     const l = view.last, me = view.me || {}, won = view.winners;
@@ -201,19 +205,19 @@
   }
   function reveal() {
     const l = view.last, [head, line] = verdict();
-    const who = (ids) => `<span class="lap" aria-hidden="true">${ids.slice(0, 5).map((id) => dot(view.players.find((p) => p.id === id))).join('')}</span>`;
-    const item = (ids, title, text) => `<li>${who(ids)}<span class="txt"><b class="cap1">${title}</b><span class="mute">${text}</span></span></li>`;
+    const who = (ids) => `<span class="lap ${ids.length > 2 ? 'many' : ''}" aria-hidden="true">${ids.slice(0, 4).map((id) => tin(view.players.find((p) => p.id === id).alive ? Art.can(id) : Art.crushed(id))).join('')}</span>`;
+    const item = (ids, title, text, boom) => `<li ${boom ? 'class="boom"' : ''}>${who(ids)}<span class="txt"><strong class="cap1">${title}</strong><span class="mute">${text}</span></span></li>`;
     let rows;
     if (l.kind === 'duel') rows = l.picks.map((p) => item([p.id], esc(nameOf(p.id)), `Hid behind ${esc(p.hide)} and ${p.guess ? `guessed ${esc(p.guess)}` : 'didn’t guess'}`)).join('');
     else {
       const boom = l.groups.filter((g) => g.ids.length > 1), safe = l.groups.filter((g) => g.ids.length === 1);
-      rows = boom.map((g) => item(g.ids, esc(g.word), `${l.replay ? 'Matched' : 'Took out'} ${esc(list(g.ids))}`)).join('')
+      rows = boom.map((g) => item(g.ids, esc(g.word), `${l.replay ? 'Matched' : 'Crushed'} ${esc(list(g.ids))}`, true)).join('')
         + (l.missed.length && !l.replay ? item(l.missed, 'No answer', esc(list(l.missed))) : '')
         + safe.slice(0, 12).map((g) => item(g.ids, esc(g.word), g.ids[0] === view.you ? 'You’re safe' : `${esc(nameOf(g.ids[0]))} is safe`)).join('')
         + (safe.length > 12 ? `<li class="mute">${safe.length - 12} more are safe</li>` : '');
     }
-    return `<div class="block"><h2>${esc(head)}</h2>${line ? `<p>${esc(line)}</p>` : ''}</div><ul class="hits">${rows}</ul>
-      <section><h3>${view.players.filter((p) => p.alive).length} left</h3>${caps(view.players.filter((p) => p.playing))}</section>${burnt()}`;
+    return `<section class="card"><div><h2>${esc(head)}</h2>${line ? `<p style="margin-top:10px">${esc(line)}</p>` : ''}</div><ul class="hits">${rows}</ul></section>
+      <section class="card"><h3>${view.players.filter((p) => p.alive).length} left</h3>${caps(view.players.filter((p) => p.playing))}</section>${burnt()}`;
   }
   function result() {
     const me = view.me || {}, all = view.players.filter((p) => p.playing);
@@ -225,12 +229,13 @@
   }
   function over() {
     const r = result(), me = view.me || {};
-    return `<div class="block"><h2>${r.won ? (view.winners.length > 1 ? 'It’s a tie' : 'You win') : `${esc(list(view.winners))} ${view.winners.length > 1 ? 'tie' : 'wins'}`}</h2>
-      ${me.playing ? `<p>${r.won ? `You outlasted ${plural(r.all.length - view.winners.length, 'player')}.` : `You placed ${r.place} of ${r.all.length}${me.out && me.out.word ? `, jinxed by ${esc(list(me.out.by))} on ${esc(me.out.word)}` : ''}.`}</p>` : ''}</div>
-      <section>${view.deadliest ? `<p><b class="cap1">${esc(view.deadliest[0])}</b> was the deadliest word. It took out ${view.deadliest[1]}.</p>` : ''}
+    const champ = view.players.find((p) => p.id === view.winners[0]);
+    return `<section class="card"><div class="head">${tin(Art.can(champ.id))}<div><h2>${r.won ? (view.winners.length > 1 ? 'It’s a tie' : 'You win') : `${esc(list(view.winners))} ${view.winners.length > 1 ? 'tie' : 'wins'}`}</h2>
+      ${me.playing ? `<p>${r.won ? `You outlasted ${plural(r.all.length - view.winners.length, 'player')}.` : `You placed ${r.place} of ${r.all.length}${me.out && me.out.word ? `, jinxed by ${esc(list(me.out.by))} on ${esc(me.out.word)}` : ''}.`}</p>` : ''}</div></div>
+      ${view.deadliest ? `<p><b class="cap1">${esc(view.deadliest[0])}</b> was the deadliest word. It crushed ${view.deadliest[1]}.</p>` : ''}
       <div class="row">${isHost() ? '<button class="grow" data-do="again">Play again</button>' : ''}${me.playing ? '<button class="alt grow" data-do="share">Copy my result</button>' : ''}</div>
-      ${isHost() || view.nightly ? '' : `<p class="mute">Waiting for ${esc(nameOf(view.hostId))} to set up the next one.</p>`}<p class="err" role="status" id="err" style="color:var(--ink)"></p></section>
-      <section>${caps(r.all)}${kickBar()}</section>${burnt()}`;
+      ${isHost() || view.nightly ? '' : `<p class="mute">Waiting for ${esc(nameOf(view.hostId))} to set up the next one.</p>`}<p class="err" role="status" id="err"></p></section>
+      <section class="card">${caps(r.all)}${kickBar()}</section>${burnt()}`;
   }
 
   function show(v) {
@@ -244,15 +249,15 @@
     const s = [v.phase, v.round, v.me && v.me.answer, v.me && !!v.me.pick].join();
     if (s === shape && (v.phase === 'answer' || v.phase === 'duel')) { locked(v.locked); return; }
     shape = s;
-    hue(v.category.id); app.className = '';
+    app.className = '';
     app.innerHTML = bar() + ({ lobby, answer, duel, reveal, over })[v.phase]();
-    const fill = app.querySelector('.fill');
-    if (fill) { // the color drains from the block, even for people who turn other motion off
-      const left = Math.min(1, v.endsIn / v.duration);
-      fill.animate([{ transform: `scaleX(${left})` }, { transform: 'scaleX(0)' }], { duration: Math.max(1, v.endsIn), fill: 'forwards' });
+    if (newPhase) {
+      if (v.phase === 'answer' || v.phase === 'duel') level(4 + 92 * v.endsIn / v.duration, 4, Math.max(1, v.endsIn), 'linear');
+      else level(v.phase === 'lobby' ? 16 : 4, v.phase === 'over' ? 60 : 16, 900);
+      const card = app.querySelector('.card');
+      if (v.phase === 'reveal' && v.me && v.me.out && v.me.outRound === v.round) move(card, [0, -10, 10, -6, 6, 0].map((x) => ({ transform: `translateX(${x}px)` })), 420, { easing: 'steps(6)' });
+      if (v.phase === 'reveal') for (const x of app.querySelectorAll('.boom .lap img')) move(x, [{ transform: 'translateY(-40px)' }, { transform: 'none' }], 260, { easing: 'steps(5)' });
     }
-    if (newPhase && v.phase === 'reveal') for (const lap of app.querySelectorAll('.lap')) [...lap.children].forEach((d, k) => k && move(d, [{ transform: 'translateX(26px)' }, { transform: 'none' }], 700));
-    if (newPhase) move(app.querySelector('.block'), [{ transform: 'translateY(10px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], 350);
     if (newPhase) { scrollTo(0, 0); if (v.phase === 'reveal') $('say').textContent = verdict().join('. '); if (v.phase === 'answer') $('say').textContent = `Round ${v.round}. ${v.category.name}.`; }
     if ($('ans')) $('ans').focus({ preventScroll: true });
     locked(v.locked); clock();

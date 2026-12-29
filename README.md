@@ -27,11 +27,12 @@ Vercel and Netlify functions will not work, since the server has to stay running
 
 - `public/engine.js` has all the rules, including the timers at the top
 - `public/words.js` has the categories and accepted answers
+- `public/art.js` draws the pixel art cans
 - `public/app.js` and `public/index.html` are the screens
 - `names.js` blocks offensive names, with a list of real names it should let through
 - `server.js` runs the rooms and the nightly game
 
 ## Credits
 
-- The font is Instrument Sans (SIL Open Font License)
+- Fonts are Jersey 15 and IBM Plex Mono (SIL Open Font License)
 - Name filtering uses obscenity (MIT)
