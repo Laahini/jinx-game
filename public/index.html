@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jinx party game</title>
+<meta name="claude:search" content="Jinx is a live word party game. Everyone gets one category and secretly types an answer. Match anyone and you are both out, and every word used is burned for the rest of the game. Players are bottle caps on a cherry soda background that drains as the timer runs down. A last player standing game with bots to practice against.">
+<style>
+@font-face{font-family:Shrikhand;src:url(fonts/shrikhand.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Outfit;src:url(fonts/outfit.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--pink:#ff9dba;--cherry:#d3143f;--deep:#8f0a2c;--ink:#3b0716;--foam:#fff8f5;--lemon:#ffe45c;--soft:#ffe3ea}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--pink);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,7vw,46px)}p{margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;padding:10px 20px;border:0;border-radius:14px;background:var(--cherry);color:#fff;font-weight:800;cursor:pointer}
+button:hover{background:var(--deep)}button:active{transform:translateY(2px)}button:disabled{opacity:.45;cursor:default;transform:none}
+form button{flex:none;white-space:nowrap}button.alt{background:var(--soft);color:var(--ink)}button.alt:hover{background:#ffcfdb}
+button.link{background:none;color:var(--ink);text-decoration:underline;padding:10px 6px;font-weight:600}
+input{width:100%;min-height:52px;padding:10px 16px;border:2px solid var(--ink);border-radius:14px;background:#fff;font-size:18px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+main{position:relative;z-index:1;width:min(720px,100%);margin:auto;padding:16px;padding-bottom:48px;display:grid;gap:14px}
+.label{background:var(--foam);border-radius:26px;padding:clamp(18px,4vw,30px);display:grid;gap:16px;box-shadow:0 8px 0 #0000001f}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row>.grow{flex:1 1 180px}
+.small{font-size:14px}.err{color:var(--cherry);font-weight:600;}.err:empty{display:none}
+#soda{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+#liquid{position:absolute;inset:0;background:linear-gradient(#e62650,var(--deep));transform:translateY(62%)}
+#liquid svg{position:absolute;bottom:calc(100% - 2px);left:0;width:100%;height:26px;display:block}
+.bub{position:absolute;bottom:-30px;border-radius:50%;background:#ffffff40;border:2px solid #ffffff66;animation:up linear infinite}
+@keyframes up{to{transform:translateY(-105vh)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.bub{display:none}}
+.caps{display:flex;flex-wrap:wrap;gap:8px 10px;list-style:none;margin:0;padding:0}
+.caps li{width:64px;text-align:center;font-size:13px;line-height:1.2}
+.caps li span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caps svg{width:52px;height:52px;display:block;margin:0 auto 3px;transition:transform .25s}
+.caps .out svg{opacity:.38;transform:rotate(-28deg) scaleY(.72)}.caps .out span{text-decoration:line-through}
+.caps .in svg{transform:translateY(-5px)}
+.crowd{gap:4px}.crowd li{width:34px}.crowd li span{display:none}.crowd svg{width:34px;height:34px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:8px 14px;background:var(--soft);color:var(--ink);font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.burn{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.burn li{padding:3px 10px;border-radius:9px;background:#f3dbe1;color:#6d2438;text-decoration:line-through;font-size:14px}
+.burn li b{display:inline-block;text-decoration:none;margin-left:5px;color:var(--cherry)}
+.hits{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hits li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:10px 14px;border-radius:14px;background:var(--soft)}
+.hits li.boom{background:var(--cherry);color:#fff}.hits li.boom b{color:#fff}
+.hits b{font-size:19px;text-transform:capitalize}.hits li.you{outline:3px solid var(--ink)}
+.clock{font:400 40px/1 Shrikhand,Georgia,serif;font-variant-numeric:tabular-nums;margin-left:auto}
+.locked{padding:16px;border-radius:16px;background:var(--lemon);font-size:20px;font-weight:800;text-transform:capitalize}
+.cap1{text-transform:capitalize}
+.bar{display:flex;align-items:center;gap:12px;color:var(--ink);font-weight:800}
+.bar button{margin-left:auto}
+.code{font:400 clamp(48px,14vw,84px)/1 Shrikhand,Georgia,serif;letter-spacing:.06em}
+/* Home poster */
+.hero{display:grid;justify-items:center;text-align:center;gap:4px}
+.hero h1{font-size:clamp(84px,24vw,168px);line-height:.86;color:var(--foam);text-shadow:0 6px 0 var(--deep)}
+.hero svg{width:min(100%,460px);height:auto;margin-bottom:-34px}
+.hero p{font-size:20px;font-weight:600;max-width:26ch;line-height:1.25;color:var(--ink)}
+.steps{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin:0;padding:0;list-style:none}
+.steps b{display:block;font-size:18px}
+.night{background:var(--lemon)}
+</style>
+</head>
+<body>
+<div id="soda" aria-hidden="true"><div id="liquid"><svg viewBox="0 0 400 26" preserveAspectRatio="none"><path fill="#fff8f5" d="M0 14c20-14 40-14 60 0s40 10 60-2 45-12 65 2 40 12 62-2 42-12 63 1 40 12 58 0 22-8 32-4v17H0z"/><path fill="#ffc6d6" d="M0 20c30-8 50-6 80 0s60 4 90-1 60-5 90 1 70 5 140-2v8H0z"/></svg></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="capshape" d=""/></defs></svg>
+<main id="app"></main>
+<div id="say" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<script src="words.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

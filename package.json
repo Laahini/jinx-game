@@ -1,0 +1,9 @@
+{
+  "name": "jinx-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jinx, a live browser party game. Say the same thing as anyone else and you are both out.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test.js && node test-server.js" },
+  "engines": { "node": ">=18" }
+}
