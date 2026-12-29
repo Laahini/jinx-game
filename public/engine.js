@@ -249,6 +249,7 @@
         const open = (r.maybe || []).filter((x) => (this.shortlist ? this.shortlist.includes(x) : !this.used.has(x)));
         if (r.maybe && !open.length && !this.shortlist) return { error: `If you mean ${r.maybe[0]}, it’s already burned.` };
         if (open.length && p.hints < RULES.hints) { p.hints++; return { error: 'Did you mean this?', maybe: open }; }
+        if (this.onMiss) this.onMiss(this.categoryId, clean(text));
         return { error: r.near || r.maybe ? 'So close. Check your spelling.' : 'That one isn’t on the list. Try another.' };
       }
       if (this.shortlist) { if (!this.shortlist.includes(w)) return { error: 'Pick from the words on the board.' }; }

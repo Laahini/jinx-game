@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { Room, category, dailyCategory } = require('./public/engine.js');
 const { nameOk } = require('./names.js');
+const misses = require('./misses.js')();
 
 const PORT = process.env.PORT || 3000;
 const ZONE = process.env.NIGHTLY_ZONE || 'America/New_York';
@@ -35,6 +36,7 @@ let nightlyAt = Number(process.env.NIGHTLY_AT) || nextNightly(); // NIGHTLY_AT i
 
 function open(code, opts = {}) {
   const box = { room: new Room({ code, ...opts }), seats: new Map(), touched: Date.now(), sentV: 0, sentL: 0, sentAt: 0 };
+  box.room.onMiss = (category, text) => misses.add(category, text);
   rooms.set(code, box);
   return box;
 }
@@ -113,6 +115,8 @@ setInterval(() => { for (const b of rooms.values()) for (const s of b.seats.valu
 // ---- Requests ----
 const hits = new Map(); // simple per address limit on making and joining rooms
 setInterval(() => hits.clear(), 60000);
+setInterval(() => misses.flush(), 10 * 60000);
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { misses.flush(); process.exit(0); }); // a deploy restarts the server
 function limited(req) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
   const n = (hits.get(ip) || 0) + 1; hits.set(ip, n);
@@ -130,7 +134,7 @@ function body(req) {
     req.on('error', no);
   });
 }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 function act(box, seat, m) {
   const r = box.room, id = seat.id, host = r.hostId === id && !box.nightly;

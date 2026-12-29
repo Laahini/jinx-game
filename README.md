@@ -36,9 +36,12 @@ Vercel and Netlify functions will not work, since the server has to stay running
 
 - Fonts are Jersey 15 and IBM Plex Mono (SIL Open Font License)
 - Name filtering uses obscenity (MIT)
+- Word lists include WordNet 3.1 (Princeton University, see public/wordnet-license.txt) and dariusk/corpora (CC0)
 
 ## Words and spelling
 
-`public/words.js` holds the familiar answers that bots, short lists and showdowns use. `public/more.js` holds thousands of extra answers players can use. It is generated, so edit `tools/build-more.js` and run it against a copy of [dariusk/corpora](https://github.com/dariusk/corpora) (CC0): `node tools/build-more.js path/to/corpora/data`.
+`public/words.js` holds the familiar answers that bots, short lists and showdowns use. `public/more.js` holds about 10,000 extra answers players can use. It is generated from WordNet and [dariusk/corpora](https://github.com/dariusk/corpora), with a typed list in `tools/build-more.js` filling in brands, nicknames and newer things. To rebuild it, get both sources and run `node tools/build-more.js path/to/corpora/data path/to/wordnet-db/dict`.
+
+Answers the lists turn down are printed to the server log every 10 minutes and on restart, on lines starting with `REJECTED`. Only the category, the word and a count are kept.
 
 Small slips on familiar words are corrected. Anything less certain is offered as a button. Rare words are never filled in without asking, so gibberish can't win a round.

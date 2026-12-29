@@ -55,3 +55,15 @@ for (const n of [3, 5, 8, 20, 100]) { let R = 0, S = 0, max = 0; const N = 360;
     assert(r.winners.length >= 1); R += r.round; S += t; max = Math.max(max, t); }
   stats[n] = `avg rounds ${(R / N).toFixed(1)}, avg ${(S / N / 1000).toFixed(0)}s, longest ${(max / 1000).toFixed(0)}s`; }
 console.log('all rules pass'); console.log(stats);
+
+// Rejected answers are counted without anything about who typed them
+{ const lines = [], m = require('./misses.js')({ log: (l) => lines.push(l) }), r = new Room({ code: 'MISS', category: 'animals' });
+  r.onMiss = (c, t) => m.add(c, t);
+  const ids = ['Ana', 'Ben', 'Cy'].map((n) => r.addPlayer(n).id); r.start(); r.tick();
+  while (r.phase !== 'answer') { r.now = ((n) => () => n() + 1000)(r.now); r.tick(); }
+  r.submit(ids[0], 'Quizzlebeast'); r.submit(ids[1], 'quizzlebeast'); r.submit(ids[2], 'call 6095551234'); r.submit(ids[2], 'fuck'); r.submit(ids[2], 'dog');
+  m.flush(); m.flush();
+  assert.deepStrictEqual(lines, ['REJECTED animals: quizzlebeast x2']); console.log('rejected log pass'); }
+// WordNet nicknames never fold two different answers together
+for (const [c, a, b] of [['animals', 'axolotl', 'hellbender'], ['animals', 'peacock', 'peacock butterfly'], ['animals', 'dolphin', 'mahi mahi'], ['animals', 'beagle', 'dog'], ['animals', 'ferret', 'black footed ferret'], ['drinks', 'merlot', 'red wine'], ['kitchen', 'trash can', 'garbage'], ['fruits', 'winesap', 'apple']])
+  { const k = category(c), x = check(k, a), y = check(k, b); assert(x && y && x !== y, `${a} / ${b} -> ${x} / ${y}`); }
