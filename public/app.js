@@ -140,24 +140,24 @@
     const name = store.get('name') || '';
     level(16, 16, 1);
     app.className = 'home'; mute.classList.add('home');
-    const shelf = (from) => `<div class="shelf">${J.categories.slice(from, from + 4).map((c, i) => from + i === 1 || from + i === 10 ? `<img class="same" src="${Art.can(0, 'fruits')}" alt="">` : catCan(c.id === 'fruits' ? 'colors' : c.id)).join('')}</div>`;
+    const shelf = (from) => `<div class="shelf">${J.categories.slice(from, from + 6).map((c, i) => from + i === 1 || from + i === 10 ? `<img class="same" src="${Art.can(0, 'fruits')}" alt="">` : catCan(c.id === 'fruits' ? 'colors' : c.id)).join('')}</div>`;
     app.innerHTML = `<div class="machine">
       <header class="inset sign"><h1>Jinx</h1><p>Say the same thing as anyone else and you’re both out.</p></header>
-      <div class="inset shelves" aria-hidden="true">${shelf(0)}${shelf(4)}${shelf(8)}</div>
+      <div class="inset shelves" aria-hidden="true">${shelf(0)}${shelf(6)}</div>
       <section class="inset panel">
-        <div><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="nickname" value="${esc(name)}"></div>
-        <div id="maker">${maker(name)}</div>
+        <div class="who"><div class="namebox"><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="nickname" value="${esc(name)}"></div>
+        <div id="maker">${maker(name)}</div></div>
         <p class="err" role="alert" id="err">${esc(why)}</p>
         <button data-do="create" ${online ? '' : 'hidden'}>Start a room</button>
         <div id="friends" ${online ? '' : 'hidden'}><form class="row" id="joinform" style="flex-wrap:nowrap;gap:4px"><input id="code" aria-label="Room code" placeholder="Room code" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(code)}"><button class="alt">Join</button></form></div>
         <button class="${online ? 'alt' : ''}" data-do="practice">Play against bots</button>
         <p class="mute" id="offline" ${online === false ? '' : 'hidden'}>This copy is for practice. Rooms with friends are on the live site.</p>
       </section></div>
-    <section class="card" ${online ? '' : 'hidden'}><div class="row"><div class="grow"><h3>Tonight’s big game</h3><p class="mute" id="nightline"></p></div><button class="alt" data-do="night">Join the lobby</button></div></section>
+    <div class="below"><section class="card tonight" ${online ? '' : 'hidden'}><div class="row"><div class="grow"><h3>Tonight’s big game</h3><p class="mute" id="nightline"></p></div><button class="alt" data-do="night">Join the lobby</button></div></section>
     <section class="card"><ul class="how">
       <li><div>${tin(Art.can(1))}</div><h3>Think of one</h3><p class="mute">Everyone gets one category and types an answer in secret.</p></li>
       <li><div>${tin(Art.crushed(SAME))}${tin(Art.crushed(SAME))}</div><h3>Match and get crushed</h3><p class="mute">If anyone else said it too, you all go down together.</p></li>
-      <li><div>${tin(Art.can(3))}</div><h3>Last can wins</h3><p class="mute">Every word played is gone for good, so it keeps getting harder.</p></li></ul></section>`;
+      <li><div>${tin(Art.can(3))}</div><h3>Last can wins</h3><p class="mute">Every word played is gone for good, so it keeps getting harder.</p></li></ul></section></div>`;
     if (code && !name) $('name').focus();
     clock();
   }

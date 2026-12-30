@@ -115,6 +115,26 @@ button.capbtn{all:unset;display:block;width:100%;cursor:pointer}.capbtn:hover .t
 @media(max-width:380px){.tiles button{font-size:17px!important}.head h2{font-size:33px}}
 @media(max-width:520px){.head{gap:12px}.head>img{width:48px}.caps:not(.crowd){gap:14px 4px}.caps:not(.crowd) li{width:68px}.caps:not(.crowd) .tin{height:95px}.caps:not(.crowd) .tin img{width:60px}.caps:not(.crowd) .out .tin img{width:66px}.caps:not(.crowd) .tin i{top:30px;height:40px;font-size:42px}}
 @media(min-width:900px){.home{width:min(980px,100%)}.machine{grid-template-columns:1fr 1fr;padding:28px;gap:20px}.sign{grid-column:1/-1}.sign h1{font-size:220px}.shelf img{width:72px}.panel{padding:22px 18px}}
+/* The home page is meant to fit on one screen */
+.home{gap:14px;padding-top:12px;padding-bottom:12px}.home .machine{gap:12px;padding:16px;border-radius:28px}.home .shelves{display:none}
+.home .sign{padding:20px 14px 16px}.home .sign h1{font-size:92px}.home .sign p{margin-top:16px;font-size:21px}
+.home .panel{gap:12px;padding:14px}.home .err:empty{display:none}
+.who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:center}.who #maker,.who .mycan{display:contents}
+.who .namebox{grid-column:2;grid-row:1}.who .mycan .tin{grid-column:1;grid-row:1/3}.who .mycan>div{grid-column:2;grid-row:2}.who .mycan button{width:100%;margin:0}
+.who .maker{grid-column:1/-1}.who:has(.maker) .namebox{grid-column:1/-1}
+.below{display:grid;gap:16px}.home .card{padding:16px 18px}.home .how{grid-template-columns:1fr;gap:12px}
+.home .how li{display:grid;grid-template-columns:62px minmax(0,1fr);column-gap:12px;align-items:center}.home .how div{grid-row:1/3;height:58px;margin:0;justify-content:center;align-items:center}.home .how img{width:36px}.home .how img+img{margin-left:-12px}.home .how h3{margin:0;align-self:end;font-size:22px}.home .maker .big{width:96px}.home .maker .big .tin{height:152px}.home .maker .big img{width:96px}.home .maker .big i{top:48px;height:64px;font-size:66px}.home .how p{align-self:start;font-size:14px;line-height:1.35}
+@media(max-width:899px){#mute.home{position:absolute;bottom:auto;top:26px;right:calc(max(20px,50% - 300px) + 12px);width:42px;height:42px;background-size:23px}}
+@media(max-width:480px){.home .tonight .row{flex-wrap:nowrap;gap:10px}.home .tonight h3{font-size:21px}.home .tonight p{font-size:14px}.home .tonight button{font-size:19px;padding-inline:10px;white-space:nowrap;flex:none}.home .tonight .grow{min-width:0}.home .how{gap:8px}}
+@media(max-width:350px){.home .sign h1{font-size:76px}.home .sign p{font-size:19px}.who .mycan button{font-size:18px}.home .panel button{font-size:20px;padding-inline:10px}.who{column-gap:8px}.home .who .mycan button{font-size:17px;padding-inline:2px}.home .tonight .row{flex-wrap:wrap}}
+@media(min-width:900px){
+.home{width:min(1200px,100%)}.home .machine{grid-template-columns:1.25fr 1fr;grid-template-rows:auto 1fr;gap:14px;padding:18px}
+.home .sign{grid-column:1;padding:26px 16px 20px}.home .sign h1{font-size:124px}.home .sign p{font-size:25px;margin-top:18px}
+.home .shelves{display:grid;grid-column:1;padding:12px 12px 10px;gap:8px}.home .shelf img{width:56px}
+.home .panel{grid-column:2;grid-row:1/3;align-content:center;gap:14px;padding:18px}
+.machine:has(.maker) .shelves{align-self:start}.below{grid-template-columns:auto 1fr}.below .tonight{align-content:center}.below .tonight .row{display:grid;gap:10px}.below .card:last-child:nth-child(2){min-width:0}.tonight[hidden]+.card{grid-column:1/-1}
+.home .how{grid-template-columns:repeat(3,1fr);gap:18px}
+#mute.home{position:absolute;bottom:auto;right:auto;top:44px;left:calc(max(20px,50% - 580px) + 32px);width:42px;height:42px;background-size:23px}}
 </style>
 </head>
 <body>
